@@ -376,7 +376,7 @@
     var el = $("diagLine");
     if (!el) return;
     el.textContent = "الحفظ على هذا الجهاز: " + (LS_OK ? "متاح" : "غير متاح") +
-      " · التحقق: " + (CRYPTO_MODE === "webcrypto" ? "متصفح حديث" : "طريقة بديلة") + " · إصدار 2026-12-18و";
+      " · التحقق: " + (CRYPTO_MODE === "webcrypto" ? "متصفح حديث" : "طريقة بديلة") + " · إصدار 2026-12-18ز";
   }
 
   function boot() {
@@ -417,10 +417,12 @@
         return;
       }
       try { history.replaceState(null, "", location.pathname); } catch (e) {}
+      $("lockSub").textContent = "أدخل اسم المستخدم وكلمة المرور للمتابعة.";
       statusCheck(0);
       var m = $("setupMsg");
       msg(m, "err", r && r.reason === "expired" ? "انتهت صلاحية رابط الدخول. اطلب رابطاً جديداً." : "رابط الدخول غير صالح أو استُخدم من قبل.");
     }).catch(function () {
+      $("lockSub").textContent = "أدخل اسم المستخدم وكلمة المرور للمتابعة.";
       statusCheck(0);
       msg($("setupMsg"), "err", "تعذّر فتح الرابط الآن. تحقق من الاتصال وأعد المحاولة.");
     });
@@ -1069,4 +1071,4 @@
 </body>
 </html>
 
-<!-- build 2026-12-18f -->
+<!-- build 2026-12-18g -->
