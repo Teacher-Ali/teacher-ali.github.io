@@ -188,7 +188,7 @@
   </div>
 </div>
 
-<script src="data.js"></script>
+<script src="data.js?v=3"></script>
 <script>
 (function () {
   "use strict";
@@ -370,7 +370,7 @@
     var el = $("diagLine");
     if (!el) return;
     el.textContent = "الحفظ على هذا الجهاز: " + (LS_OK ? "متاح" : "غير متاح") +
-      " · التحقق: " + (CRYPTO_MODE === "webcrypto" ? "متصفح حديث" : "طريقة بديلة") + " · إصدار 2026-12-18ب";
+      " · التحقق: " + (CRYPTO_MODE === "webcrypto" ? "متصفح حديث" : "طريقة بديلة") + " · إصدار 2026-12-18ج";
   }
 
   function boot() {
@@ -390,6 +390,10 @@
       if (!LS_OK) msg($("loginMsg"), "err", "هذا المتصفح يمنع الحفظ المحلي، فلن يتذكّر الدخول بعد إعادة التحميل. افتح الصفحة في كروم أو سفاري مباشرة.");
     }
     diag();
+    statusCheck(0);
+  }
+
+  function statusCheck(tryNo) {
     jsonp({ action: "admin_status" }).then(function (st) {
       if (st && st.ok && st.enrolled) {
         serverInfo = st;
@@ -399,7 +403,19 @@
           $("lockSub").textContent = "أدخل اسم المستخدم وكلمة المرور للمتابعة.";
         }
       }
-    }).catch(function () {});
+    }).catch(function () {
+      if (tryNo < 2) { setTimeout(function () { statusCheck(tryNo + 1); }, 1500); return; }
+      offlineNote();
+    });
+  }
+
+  function offlineNote() {
+    var m = $("setupMsg"), l = $("loginMsg");
+    var html = 'تعذّر الوصول إلى الخادم الآن، فلم نعرف إن كان حساب الأدمن موجوداً. ' +
+      '<button class="btn small" id="retryBtn" type="button" style="margin-top:8px">إعادة المحاولة</button>';
+    [m, l].forEach(function (el) { if (el) { el.className = "msg err"; el.innerHTML = html; } });
+    var b = document.getElementById("retryBtn");
+    if (b) b.addEventListener("click", function () { location.href = "admin.html?v=" + Date.now(); });
   }
 
   $("setupForm").addEventListener("submit", function (e) {
@@ -428,7 +444,7 @@
         });
       }).catch(function (err) {
         busy(btn, false);
-        msg(m, "err", "تعذّر إنشاء الحماية (" + describe(err) + ").");
+        msg(m, "err", "تعذّر الوصول إلى الخادم (" + describe(err) + "). تحقق من الاتصال ثم أعد المحاولة.");
       });
       return;
       derive(p, salt, ITER).then(function (h) {
@@ -1001,4 +1017,4 @@
 </body>
 </html>
 
-<!-- build 2026-12-18b -->
+<!-- build 2026-12-18c -->
