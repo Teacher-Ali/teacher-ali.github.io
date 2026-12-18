@@ -168,20 +168,32 @@
     setTimeout(function () { try { input.focus(); } catch (e) {} }, 200);
   }
 
+  function chapterNo() {
+    var m = /[?&]ch=(\d+)/.exec(location.search || "");
+    return m ? parseInt(m[1], 10) : 0;
+  }
+
   function start() {
+    var ch = chapterNo();
     var saved = ls(K_UNLOCK);
-    if (!saved) { showKeyScreen(null); window.TALI_GATE.ready = Promise.resolve(false); return; }
-    window.TALI_GATE.ready = jsonp({ action: "check", key: saved, device: device() })
-      .then(function (r) {
-        if (r && r.ok) { setUnlocked(saved, r.student || ""); return true; }
-        lsd(K_UNLOCK);
-        showKeyScreen(r && r.reason);
-        return false;
-      })
-      .catch(function () {
-        setUnlocked(saved, "");
-        return true;
-      });
+    var cfg = jsonp({ action: "config" }).catch(function () { return { free: [1] }; });
+    window.TALI_GATE.ready = cfg.then(function (c) {
+      var free = (c && c.free && c.free.length) ? c.free : [1];
+      if (!ch) return true;                                  /* الصفحة الرئيسية مفتوحة */
+      if (free.indexOf(ch) >= 0) return true;                /* كويز مجاني */
+      if (!saved) { showKeyScreen(null); return false; }
+      return jsonp({ action: "check", key: saved, device: device() })
+        .then(function (r) {
+          if (r && r.ok) { setUnlocked(saved, r.student || ""); return true; }
+          lsd(K_UNLOCK);
+          showKeyScreen(r && r.reason);
+          return false;
+        })
+        .catch(function () {
+          setUnlocked(saved, "");
+          return true;
+        });
+    });
   }
 
   if (document.readyState === "loading") {
