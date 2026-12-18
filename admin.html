@@ -154,8 +154,15 @@
           </div>
           <div class="sep"></div>
           <div id="keysList" class="small muted">لم تُولّد مفاتيح بعد.</div>
-          <p class="hint" style="margin-top:8px">المفاتيح تُحفظ في شيت جوجل. إدارة المفاتيح تُصرَّح بتوكن جيت هب المحفوظ على هذا الجهاز فقط — لا يُقبل أي طلب مفاتيح بدونه.</p>
+          <p class="hint" style="margin-top:8px">المفاتيح تُحفظ في شيت جوجل، وإدارتها تُصرَّح بحساب الأدمن هذا.</p>
           <div class="status" id="keysStatus"></div>
+        </div>
+        <div class="panel" style="margin-bottom:16px">
+          <h2>الكويزات المفتوحة</h2>
+          <p class="hint" style="margin:0 0 8px">الكويز المفتوح يدخل عليه الطالب بلا كود. المحدد هنا مفتوح، وغيره يطلب كود.</p>
+          <div id="freeBoxes" class="row"></div>
+          <button class="btn small" id="btnSaveFree" style="margin-top:8px">حفظ</button>
+          <div class="status" id="freeStatus"></div>
         </div>
         <div class="panel">
           <h2>النشر على جيت هب</h2>
@@ -487,6 +494,7 @@
     $("whoBadge").textContent = admin.u;
     loadData();
     paintTokenState();
+    loadFree();
   }
 
   $("btnSignOut").addEventListener("click", function () {
@@ -951,6 +959,41 @@
   });
 
   $("btnLoadKeys").addEventListener("click", loadKeys);
+
+  function paintFree(free) {
+    var host = $("freeBoxes");
+    if (!host) return;
+    host.innerHTML = "";
+    var list = (state.chapters && state.chapters.length) ? state.chapters : [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }];
+    list.forEach(function (c) {
+      var id = c.id;
+      var lab = document.createElement("label");
+      lab.className = "small";
+      lab.style.cssText = "display:flex;gap:6px;align-items:center;margin-left:12px";
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.value = String(id);
+      cb.checked = (free || [1]).map(String).indexOf(String(id)) >= 0;
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode("الكويز " + id));
+      host.appendChild(lab);
+    });
+  }
+
+  function loadFree() {
+    adminCall({ action: "admin_list" }).then(function (r) {
+      if (r && r.ok) { paintFree(r.free); $("freeStatus").textContent = ""; }
+    }).catch(function () {});
+  }
+
+  $("btnSaveFree").addEventListener("click", function () {
+    var picked = [].slice.call($("freeBoxes").querySelectorAll("input[type=checkbox]")).filter(function (c) { return c.checked; }).map(function (c) { return parseInt(c.value, 10); });
+    $("btnSaveFree").disabled = true;
+    adminCall({ action: "admin_setfree", free: JSON.stringify(picked) }).then(function (r) {
+      $("btnSaveFree").disabled = false;
+      $("freeStatus").textContent = (r && r.ok) ? "تم الحفظ: المفتوح الآن " + ((r.free && r.free.length) ? r.free.join("، ") : "لا شيء") : "تعذّر الحفظ.";
+    }).catch(function () { $("btnSaveFree").disabled = false; $("freeStatus").textContent = "تعذّر الاتصال."; });
+  });
 
   boot();
 })();
