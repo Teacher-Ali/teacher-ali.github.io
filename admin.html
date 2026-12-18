@@ -80,7 +80,7 @@
 
     <form id="setupForm" hidden>
       <div class="field"><label for="su">اسم المستخدم</label><input id="su" autocomplete="username" required></div>
-      <div class="field"><label for="sp">كلمة المرور (8 أحرف على الأقل)</label><input id="sp" type="password" autocomplete="new-password" required></div>
+      <div class="field"><label for="sp">كلمة المرور (6 أحرف على الأقل)</label><input id="sp" type="password" autocomplete="new-password" required></div>
       <button class="btn" type="submit" id="suBtn" style="width:100%">إنشاء وحفظ على هذا الجهاز</button>
       <div class="msg" id="setupMsg"></div>
       <p class="hint" style="margin-top:12px">تُحفظ بصمة مشفّرة لكلمة المرور في هذا المتصفح فقط، ولا تُكتب كلمة المرور في أي ملف.</p>
@@ -327,6 +327,7 @@
   }
 
   var admin = null;
+  var serverInfo = null;
 
   var LS_OK = (function () {
     try {
@@ -382,6 +383,16 @@
       if (!LS_OK) msg($("loginMsg"), "err", "هذا المتصفح يمنع الحفظ المحلي، فلن يتذكّر الدخول بعد إعادة التحميل. افتح الصفحة في كروم أو سفاري مباشرة.");
     }
     diag();
+    jsonp({ action: "admin_status" }).then(function (st) {
+      if (st && st.ok && st.enrolled) {
+        serverInfo = st;
+        if (!admin) {
+          $("setupForm").hidden = true;
+          $("loginForm").hidden = false;
+          $("lockSub").textContent = "أدخل اسم المستخدم وكلمة المرور للمتابعة.";
+        }
+      }
+    }).catch(function () {});
   }
 
   $("setupForm").addEventListener("submit", function (e) {
@@ -390,7 +401,7 @@
     try {
       var u = $("su").value.trim(), p = $("sp").value;
       if (u.length < 3) return msg(m, "err", "اسم المستخدم قصير جداً (3 أحرف على الأقل).");
-      if (p.length < 8) return msg(m, "err", "كلمة المرور يجب أن تكون 8 أحرف على الأقل.");
+      if (p.length < 6) return msg(m, "err", "كلمة المرور يجب أن تكون 6 أحرف على الأقل.");
       var salt = b64(randBytes(16));
       msg(m, "info", "جارٍ إنشاء الحماية…");
       busy(btn, true, "جارٍ الإنشاء…");
@@ -433,19 +444,26 @@
   $("loginForm").addEventListener("submit", function (e) {
     e.preventDefault();
     var m = $("loginMsg"), btn = $("luBtn");
-    if (!admin || !admin.s || !admin.h) {
-      lsDel(K.admin); admin = null; boot();
-      msg($("setupMsg"), "info", "الإعداد المحفوظ لم يعد صالحاً، فأنشئ دخولاً جديداً.");
-      return;
-    }
     try {
       var u = $("lu").value.trim(), p = $("lp").value;
+      var salt = (admin && admin.s) || (serverInfo && serverInfo.salt);
+      var iter = (admin && admin.i) || (serverInfo && serverInfo.iter) || ITER;
+      if (!salt) { msg(m, "err", "تعذّر قراءة إعداد الدخول. حدّث الصفحة وحاول مرة أخرى."); return; }
       msg(m, "info", "جارٍ التحقق…");
       busy(btn, true, "جارٍ التحقق…");
-      derive(p, admin.s, admin.i || ITER).then(function (h) {
-        busy(btn, false);
-        if (u === admin.u && h === admin.h) { enterApp(); }
-        else { msg(m, "err", "اسم المستخدم أو كلمة المرور غير صحيحة."); }
+      derive(p, salt, iter).then(function (h) {
+        return jsonp({ action: "admin_login", u: u, hash: h }).then(function (r) {
+          busy(btn, false);
+          if (r && r.ok) {
+            admin = { u: u, s: salt, h: h, i: iter, v: 2, at: new Date().toISOString() };
+            lsSet(K.admin, JSON.stringify(admin));
+            enterApp();
+          } else if (r && r.reason === "not_enrolled") {
+            msg(m, "err", "لا يوجد حساب أدمن بعد. أنشئ واحداً من الشاشة الأولى.");
+          } else {
+            msg(m, "err", "اسم المستخدم أو كلمة المرور غير صحيحة.");
+          }
+        });
       }).catch(function (err) {
         busy(btn, false);
         msg(m, "err", "تعذّر التحقق (" + describe(err) + "). اضغط «نسيت كلمة المرور؟» لإعادة الضبط.");
