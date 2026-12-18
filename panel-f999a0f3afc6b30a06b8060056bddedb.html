@@ -73,7 +73,7 @@
 </head>
 <body>
 
-<div class="lock" id="lockView">
+<div class="lock" id="lockView" hidden>
   <div class="lock-card">
     <h1 id="lockTitle">لوحة التحكم</h1>
     <p class="sub" id="lockSub">هذه الصفحة لإدارة أسئلة الموقع. لا يوجد رابط لها من صفحات الطلبة.</p>
@@ -95,10 +95,11 @@
       <p class="hint" style="margin-top:12px"><a href="#" id="resetLink">نسيت كلمة المرور؟</a> — الحفظ هنا محلي، فإعادة الضبط تعني إنشاء بيانات جديدة على هذا الجهاز.</p>
     </form>
     <p class="hint" id="diagLine" style="margin:14px 0 0"></p>
+    <div id="bootNote" style="display:none;position:fixed;top:0;right:0;left:0;z-index:99999;background:#fdecef;color:#8b1635;border-bottom:1px solid #f3ccd6;padding:8px 12px;font-family:inherit;font-size:13px;direction:rtl"></div>
   </div>
 </div>
 
-<div id="appView" hidden>
+<div id="appView">
   <div class="topbar">
     <div class="wrap">
       <h1>لوحة التحكم</h1>
@@ -193,6 +194,22 @@
 <script>
 (function () {
   "use strict";
+
+  function showPanelAnyway(text) {
+    try {
+      var lock = document.getElementById("lockView");
+      if (lock) lock.hidden = true;
+      var app = document.getElementById("appView");
+      if (app) app.hidden = false;
+      var n = document.getElementById("bootNote");
+      if (n && text) { n.style.display = "block"; n.textContent = "ملاحظة: " + text; }
+    } catch (e) {}
+  }
+  window.addEventListener("error", function (ev) { showPanelAnyway((ev && ev.message) || "خطأ غير معروف"); });
+  window.addEventListener("unhandledrejection", function (ev) {
+    var r = ev && ev.reason;
+    showPanelAnyway(r && r.message ? r.message : String(r || ""));
+  });
 
   var REPO = { owner: "Teacher-Ali", repo: "teacher-ali.github.io", path: "content.json", branch: "main" };
   var K = { admin: "tali_admin_v1", token: "tali_token_v1", draft: "tali_draft_v1", sha: "tali_sha_v1", secret: "tali_admin_secret" };
@@ -380,15 +397,13 @@
   }
 
   function boot() {
-    /* opens straight into the panel: the page itself is the credential */
+    showPanelAnyway("");
     admin = { u: "ali-admin", h: "K7DF1xK9/JFHSkLdbOFNph4fMyqtfFZPMGUUD3Twics=", s: "", i: 150000, v: 3 };
-    $("lockView").hidden = true;
-    $("appView").hidden = false;
-    $("whoBadge").textContent = admin.u;
+    try { $("whoBadge").textContent = admin.u; } catch (e) {}
     try { diag(); } catch (e) {}
-    loadData();
-    paintTokenState();
-    loadFree();
+    try { loadData(); } catch (e) { showPanelAnyway("تعذّر تحميل المحتوى: " + (e && e.message ? e.message : e)); }
+    try { paintTokenState(); } catch (e) {}
+    try { loadFree(); } catch (e) {}
   }
 
   function statusCheck(tryNo) {
