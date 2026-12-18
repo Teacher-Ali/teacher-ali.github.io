@@ -370,7 +370,7 @@
     var el = $("diagLine");
     if (!el) return;
     el.textContent = "الحفظ على هذا الجهاز: " + (LS_OK ? "متاح" : "غير متاح") +
-      " · التحقق: " + (CRYPTO_MODE === "webcrypto" ? "متصفح حديث" : "طريقة بديلة") + " · إصدار 2026-12-18ج";
+      " · التحقق: " + (CRYPTO_MODE === "webcrypto" ? "متصفح حديث" : "طريقة بديلة") + " · إصدار 2026-12-18د";
   }
 
   function boot() {
@@ -410,6 +410,9 @@
   }
 
   function offlineNote() {
+    $("setupForm").hidden = true;
+    $("loginForm").hidden = false;
+    $("lockSub").textContent = "تعذّر الوصول إلى الخادم. لن نعرض شاشة إنشاء حساب قبل التأكد من حالة الحساب.";
     var m = $("setupMsg"), l = $("loginMsg");
     var html = 'تعذّر الوصول إلى الخادم الآن، فلم نعرف إن كان حساب الأدمن موجوداً. ' +
       '<button class="btn small" id="retryBtn" type="button" style="margin-top:8px">إعادة المحاولة</button>';
@@ -865,25 +868,37 @@
   var KEY_EP = "https://script.google.com/macros/s/AKfycbySRUgldp-aeTURxBygN2EvJCSlowx5CRDkd0mbOlf6IF74QmS22hYrgBtFjhr6bT5Z/exec";
   var seq = 0;
 
+  function qs(params) {
+    var q = [];
+    for (var k in params) { if (Object.prototype.hasOwnProperty.call(params, k)) q.push(encodeURIComponent(k) + "=" + encodeURIComponent(params[k])); }
+    return q.join("&");
+  }
+
+  /* fetch first (works in in-app browsers where a JSONP script tag is blocked), GET as fallback */
   function jsonp(params) {
-    return new Promise(function (resolve, reject) {
-      var name = "taliAdm" + (++seq) + Math.floor(Math.random() * 900);
-      var script = document.createElement("script");
-      var done = false;
-      var timer = setTimeout(function () { finish(); reject(new Error("timeout")); }, 20000);
-      function finish() {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        try { delete window[name]; } catch (e) { window[name] = undefined; }
-        if (script.parentNode) script.parentNode.removeChild(script);
-      }
-      window[name] = function (data) { finish(); resolve(data); };
-      var q = [];
-      for (var k in params) { if (Object.prototype.hasOwnProperty.call(params, k)) q.push(encodeURIComponent(k) + "=" + encodeURIComponent(params[k])); }
-      script.src = KEY_EP + "?" + q.join("&") + "&callback=" + name;
-      script.onerror = function () { finish(); reject(new Error("network")); };
-      document.head.appendChild(script);
+    var body = qs(params);
+    var post = fetch(KEY_EP, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: body,
+      redirect: "follow"
+    }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.text();
+    }).then(function (t) {
+      var d = JSON.parse(t);
+      if (!d || typeof d !== "object") throw new Error("bad body");
+      return d;
+    });
+    return post.catch(function (e1) {
+      return fetch(KEY_EP + "?" + body, { method: "GET", redirect: "follow" })
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+        .then(function (t) { return JSON.parse(t); })
+        .catch(function (e2) {
+          var err = new Error("POST " + (e1 && e1.message ? e1.message : e1) + " / GET " + (e2 && e2.message ? e2.message : e2));
+          try { var el = document.getElementById("diagLine"); if (el) el.textContent = "آخر خطأ: " + err.message; } catch (e3) {}
+          throw err;
+        });
     });
   }
 
@@ -1017,4 +1032,4 @@
 </body>
 </html>
 
-<!-- build 2026-12-18c -->
+<!-- build 2026-12-18d -->
