@@ -113,7 +113,7 @@
   <div class="wrap">
     <div class="note">
       <b>حدود الحماية:</b> كلمة المرور هنا قفل على هذه الصفحة في هذا المتصفح، وليست حماية حقيقية — الموقع منشور وأي أحد يستطيع قراءة كوده.
-      لذلك لا يوضع أي سرّ في الملفات المنشورة: توكن جيت هب يبقى في متصفحك فقط.
+      لذلك لا يوضع أي سرّ في الملفات المنشورة: النشر يتم من الخادم، وهذا الملف لا يحمل أي توكن.
     </div>
 
     <div class="grid">
@@ -167,23 +167,21 @@
           <div class="status" id="freeStatus"></div>
         </div>
         <div class="panel">
-          <h2>النشر على جيت هب</h2>
-          <div class="field">
-            <label for="tokenInput">توكن جيت هب — الأفضل Fine-grained مقيّد على ريبو Teacher-Ali/teacher-ali.github.io بصلاحية Contents: Read and write (وإن استخدمت Classic فاختر public_repo فقط)</label>
-            <input id="tokenInput" type="password" placeholder="github_pat_..." autocomplete="off">
-          </div>
-          <div class="row">
-            <button class="btn small ghost" id="btnSaveToken">حفظ التوكن</button>
-            <button class="btn small ghost" id="btnClearToken">مسح التوكن</button>
-            <span class="small muted" id="tokenState"></span>
-          </div>
-          <p class="hint" style="margin:8px 0 0">التوكن يُحفظ في هذا المتصفح فقط (localStorage) ولا يُكتب في أي ملف منشور. لتغييره الصق توكن جديد واضغط حفظ؛ ولمسحه اضغط مسح التوكن.</p>
-          <div class="sep"></div>
+          <h2>النشر على الموقع</h2>
+          <p class="hint" style="margin:0 0 8px">النشر يتم من الخادم مباشرة — لا حاجة لتوكن جيت هب في هذه الصفحة.</p>
           <button class="btn" id="btnPublish" style="width:100%">نشر التعديلات للطلبة</button>
           <div class="status" id="publishStatus"></div>
           <div class="sep"></div>
           <button class="btn small ghost" id="btnReloadPublished">تحديث المسودة من النسخة المنشورة</button>
           <button class="btn small ghost" id="btnResetDefaults">استعادة الأسئلة الأصلية</button>
+          <div class="sep"></div>
+          <p class="hint" id="ghState" style="margin:0">جارٍ التحقق من ربط النشر…</p>
+          <button class="btn small ghost" id="btnGhConnect" style="margin-top:8px;display:none">ربط حساب جيت هب من جديد</button>
+          <div id="ghBox" style="display:none;margin-top:10px">
+            <p class="hint" style="margin:0 0 6px">افتح <a id="ghLink" href="https://github.com/login/device" target="_blank" rel="noopener">github.com/login/device</a> وأدخل هذا الكود:</p>
+            <div id="ghCode" style="font-family:monospace;font-size:20px;letter-spacing:2px;font-weight:700;color:#8b1635"></div>
+            <div class="status" id="ghStatus"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -402,7 +400,7 @@
     try { $("whoBadge").textContent = admin.u; } catch (e) {}
     try { diag(); } catch (e) {}
     try { loadData(); } catch (e) { showPanelAnyway("تعذّر تحميل المحتوى: " + (e && e.message ? e.message : e)); }
-    try { paintTokenState(); } catch (e) {}
+    try { ghState(); } catch (e) {}
     try { loadFree(); } catch (e) {}
   }
 
@@ -532,7 +530,7 @@
     $("appView").hidden = false;
     $("whoBadge").textContent = admin.u;
     loadData();
-    paintTokenState();
+    ghState();
     loadFree();
   }
 
@@ -783,80 +781,98 @@
     host.innerHTML = html;
   }
 
-  function paintTokenState() {
-    var t = lsGet(K.token);
-    $("tokenState").textContent = t ? "توكن محفوظ على هذا الجهاز" : "لا يوجد توكن محفوظ";
-  }
-  $("btnSaveToken").addEventListener("click", function () {
-    var v = $("tokenInput").value.trim();
-    if (!v) { alert("الصق التوكن أولاً."); return; }
-    lsSet(K.token, v);
-    $("tokenInput").value = "";
-    paintTokenState();
-  });
-  $("btnClearToken").addEventListener("click", function () {
-    lsDel(K.token);
-    lsDel(K.sha);
-    paintTokenState();
-  });
-
   function setStatus(text, cls) { $("publishStatus").innerHTML = '<span style="color:' + (cls || "#5c4a50") + '">' + esc(text) + "</span>"; }
 
-  function ghHeaders(token) {
-    return { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "Content-Type": "application/json" };
+  /* النشر يتم على الخادم: الصفحة ترسل المحتوى فقط، ولا تحمل أي توكن */
+  function adminPost(params) {
+    if (!admin) return Promise.reject(new Error("no admin"));
+    params.u = admin.u;
+    params.proof = admin.h;
+    params._ = String(Date.now());
+    var body = qs(params);
+    return withTimeout(fetch(KEY_EP, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+      body: body,
+      cache: "no-store",
+      redirect: "follow"
+    }).then(readJson), 60000);
   }
 
-  function getSha(token) {
-    var url = "https://api.github.com/repos/" + REPO.owner + "/" + REPO.repo + "/contents/" + REPO.path + "?ref=" + REPO.branch;
-    return fetch(url, { headers: ghHeaders(token), cache: "no-store" }).then(function (r) {
-      if (r.status === 404) return null;
-      if (!r.ok) throw new Error("تعذّر قراءة الملف المنشور (" + r.status + ")");
-      return r.json().then(function (j) { return j.sha || null; });
-    });
+  function ghState() {
+    adminCall({ action: "admin_gh_state" }).then(function (r) {
+      var el = $("ghState"), btn = $("btnGhConnect");
+      if (!el) return;
+      if (r && r.ok && r.connected) {
+        el.textContent = "النشر مربوط بحساب جيت هب" + (r.login ? " (" + r.login + ")" : "") +
+          (r.last_publish && r.last_publish.at ? " · آخر نشر: " + String(r.last_publish.at).slice(0, 16).replace("T", " ") : "");
+        if (btn) btn.style.display = "none";
+      } else {
+        el.textContent = "النشر غير مربوط بحساب جيت هب. اضغط «ربط حساب جيت هب من جديد» ثم أدخل الكود في جيت هب.";
+        if (btn) btn.style.display = "inline-block";
+      }
+    }).catch(function () { var el = $("ghState"); if (el) el.textContent = "تعذّر التحقق من ربط النشر."; });
   }
 
-  function putFile(token, sha, contentB64) {
-    var url = "https://api.github.com/repos/" + REPO.owner + "/" + REPO.repo + "/contents/" + REPO.path;
-    var body = { message: "تحديث الأسئلة من لوحة التحكم", content: contentB64, branch: REPO.branch };
-    if (sha) body.sha = sha;
-    return fetch(url, { method: "PUT", headers: ghHeaders(token), body: JSON.stringify(body) }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (j) {
-        if (!r.ok) { var e = new Error((j && j.message) || ("فشل النشر (" + r.status + ")")); e.status = r.status; throw e; }
-        return j;
-      });
-    });
-  }
+  var ghPollTimer = null;
+  $("btnGhConnect").addEventListener("click", function () {
+    var btn = $("btnGhConnect");
+    btn.disabled = true;
+    $("ghStatus").textContent = "جارٍ تجهيز الكود…";
+    adminCall({ action: "admin_gh_connect" }).then(function (r) {
+      btn.disabled = false;
+      if (!r || !r.ok) { $("ghStatus").textContent = "تعذّر تجهيز الكود. حاول مرة أخرى."; return; }
+      $("ghBox").style.display = "block";
+      $("ghCode").textContent = r.user_code;
+      if (r.verification_uri) { $("ghLink").href = r.verification_uri; $("ghLink").textContent = String(r.verification_uri).replace(/^https?:\/\//, ""); }
+      $("ghStatus").textContent = "بانتظار الموافقة في جيت هب…";
+      if (ghPollTimer) clearInterval(ghPollTimer);
+      var waited = 0;
+      var step = Math.max(5, r.interval || 5);
+      ghPollTimer = setInterval(function () {
+        waited += step;
+        if (waited > (r.expires_in || 900)) {
+          clearInterval(ghPollTimer); ghPollTimer = null;
+          $("ghStatus").textContent = "انتهت مدة الكود. أعد المحاولة.";
+          return;
+        }
+        adminCall({ action: "admin_gh_poll" }).then(function (p) {
+          if (p && p.ok && p.connected) {
+            clearInterval(ghPollTimer); ghPollTimer = null;
+            $("ghBox").style.display = "none";
+            $("ghStatus").textContent = "";
+            setStatus("تم ربط النشر بحساب جيت هب" + (p.login ? " (" + p.login + ")" : "") + ".", "#0b6355");
+            ghState();
+          }
+        }).catch(function () {});
+      }, step * 1000);
+    }).catch(function () { btn.disabled = false; $("ghStatus").textContent = "تعذّر الاتصال بالخادم."; });
+  });
 
   $("btnPublish").addEventListener("click", function () {
-    var token = lsGet(K.token);
-    if (!token) { setStatus("أضف توكن جيت هب أولاً (لوحة النشر).", "#8b1635"); return; }
     var bad = state.chapters.filter(function (c) { return !c.questions.length; });
     if (bad.length) { setStatus("لا يمكن النشر: فصل بلا أسئلة (" + bad[0].title + ").", "#8b1635"); return; }
-    var payload = JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), chapters: state.chapters }, null, 2);
-    var contentB64 = utf8b64(payload);
+    var payload = JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), chapters: state.chapters });
     $("btnPublish").disabled = true;
     setStatus("جارٍ النشر…");
-    var known = lsGet(K.sha);
-    (known ? Promise.resolve(known) : getSha(token))
-      .then(function (sha) { return putFile(token, sha, contentB64); })
-      .catch(function (err) {
-        if (err && (err.status === 409 || err.status === 422)) {
-          return getSha(token).then(function (sha) { return putFile(token, sha, contentB64); });
+    adminPost({ action: "admin_publish", content: payload })
+      .then(function (r) {
+        if (r && r.ok) {
+          var when = new Date().toLocaleTimeString("ar-EG");
+          setStatus("تم النشر " + when + " — سيظهر للطلبة بعد دقيقة تقريباً (بناء GitHub Pages).", "#0b6355");
+          saveDraft();
+          ghState();
+          return;
         }
-        throw err;
-      })
-      .then(function (res) {
-        var sha = res && res.content && res.content.sha;
-        if (sha) lsSet(K.sha, sha); else lsDel(K.sha);
-        var when = new Date().toLocaleTimeString("ar-EG");
-        setStatus("تم النشر " + when + " — سيظهر للطلبة بعد دقيقة تقريباً (بناء GitHub Pages).", "#0b6355");
-        saveDraft();
+        var why = "فشل النشر.";
+        if (r && r.reason === "not_connected") why = "النشر غير مربوط بحساب جيت هب. اضغط «ربط حساب جيت هب من جديد» أسفل الزر.";
+        else if (r && r.reason === "gh_auth") why = "حساب جيت هب المربوط لم يعد يملك صلاحية الكتابة. أعد الربط.";
+        else if (r && r.reason === "bad_content") why = "المحتوى غير صالح للنشر (سؤال ناقص أو فصل بلا أسئلة).";
+        else if (r && r.message) why = "لم يتم النشر: " + r.message;
+        setStatus(why, "#8b1635");
       })
       .catch(function (err) {
-        var m = err && err.message ? err.message : "فشل النشر.";
-        if (/Bad credentials|401/.test(m)) m = "التوكن غير صالح أو منتهي. أنشئ توكن جديداً والصقه هنا.";
-        if (/Resource not accessible|403/.test(m)) m = "التوكن لا يملك صلاحية الكتابة على هذا الريبو (Contents: Read and write).";
-        setStatus("لم يتم النشر: " + m, "#8b1635");
+        setStatus("لم يتم النشر: تعذّر الوصول إلى الخادم (" + describe(err) + ").", "#8b1635");
       })
       .then(function () { $("btnPublish").disabled = false; });
   });
@@ -903,8 +919,9 @@
     return r.text().then(function (t) { var d = JSON.parse(t); if (!d || typeof d !== "object") throw new Error("bad body"); return d; });
   }
   function jsonp(params) {
+    params._ = String(Date.now()) + "" + (++seq);
     var body = qs(params);
-    return withTimeout(fetch(KEY_EP + "?" + body, { method: "GET", redirect: "follow" }).then(readJson), 12000)
+    return withTimeout(fetch(KEY_EP + "?" + body, { method: "GET", redirect: "follow", cache: "no-store" }).then(readJson), 12000)
       .catch(function (e1) {
         return withTimeout(fetch(KEY_EP, {
           method: "POST",
