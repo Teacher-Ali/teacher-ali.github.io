@@ -89,6 +89,7 @@
     <form id="loginForm" hidden>
       <div class="field"><label for="lu">اسم المستخدم</label><input id="lu" autocomplete="username" required></div>
       <div class="field"><label for="lp">كلمة المرور</label><input id="lp" type="password" autocomplete="current-password" required></div>
+      <p class="hint" style="margin:6px 0 0"><a href="#" id="showPw">إظهار كلمة المرور</a></p>
       <button class="btn" type="submit" id="luBtn" style="width:100%">دخول</button>
       <div class="msg" id="loginMsg"></div>
       <p class="hint" style="margin-top:12px"><a href="#" id="resetLink">نسيت كلمة المرور؟</a> — الحفظ هنا محلي، فإعادة الضبط تعني إنشاء بيانات جديدة على هذا الجهاز.</p>
@@ -352,6 +353,11 @@
     for (var i = 0; i < n; i++) a[i] = Math.floor(Math.random() * 256);
     return a;
   }
+  function clean(s, isUser) {
+    var v = String(s == null ? "" : s).replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "");
+    v = v.replace(/\s+/g, " ").trim();
+    return isUser ? v.toLowerCase() : v;
+  }
   function describe(err) { return (err && (err.message || err.name)) || String(err); }
   function busy(btn, on, label) {
     if (!btn) return;
@@ -370,7 +376,7 @@
     var el = $("diagLine");
     if (!el) return;
     el.textContent = "الحفظ على هذا الجهاز: " + (LS_OK ? "متاح" : "غير متاح") +
-      " · التحقق: " + (CRYPTO_MODE === "webcrypto" ? "متصفح حديث" : "طريقة بديلة") + " · إصدار 2026-12-18د";
+      " · التحقق: " + (CRYPTO_MODE === "webcrypto" ? "متصفح حديث" : "طريقة بديلة") + " · إصدار 2026-12-18و";
   }
 
   function boot() {
@@ -390,7 +396,34 @@
       if (!LS_OK) msg($("loginMsg"), "err", "هذا المتصفح يمنع الحفظ المحلي، فلن يتذكّر الدخول بعد إعادة التحميل. افتح الصفحة في كروم أو سفاري مباشرة.");
     }
     diag();
+    var mt = magicToken();
+    if (mt) { useMagic(mt); return; }
     statusCheck(0);
+  }
+
+  function magicToken() {
+    var m = /[?&]k=([A-Za-z0-9]{8,})/.exec(location.search || "");
+    return m ? m[1] : "";
+  }
+
+  function useMagic(tok) {
+    $("lockSub").textContent = "جارٍ فتح لوحة التحكم…";
+    jsonp({ action: "admin_magic_login", token: tok }).then(function (r) {
+      if (r && r.ok) {
+        admin = { u: r.u, s: r.s, h: r.h, i: r.i || ITER, v: 2, at: new Date().toISOString() };
+        lsSet(K.admin, JSON.stringify(admin));
+        try { history.replaceState(null, "", location.pathname); } catch (e) {}
+        enterApp();
+        return;
+      }
+      try { history.replaceState(null, "", location.pathname); } catch (e) {}
+      statusCheck(0);
+      var m = $("setupMsg");
+      msg(m, "err", r && r.reason === "expired" ? "انتهت صلاحية رابط الدخول. اطلب رابطاً جديداً." : "رابط الدخول غير صالح أو استُخدم من قبل.");
+    }).catch(function () {
+      statusCheck(0);
+      msg($("setupMsg"), "err", "تعذّر فتح الرابط الآن. تحقق من الاتصال وأعد المحاولة.");
+    });
   }
 
   function statusCheck(tryNo) {
@@ -425,7 +458,7 @@
     e.preventDefault();
     var m = $("setupMsg"), btn = $("suBtn");
     try {
-      var u = $("su").value.trim(), p = $("sp").value;
+      var u = clean($("su").value, true), p = clean($("sp").value);
       if (u.length < 3) return msg(m, "err", "اسم المستخدم قصير جداً (3 أحرف على الأقل).");
       if (p.length < 6) return msg(m, "err", "كلمة المرور يجب أن تكون 6 أحرف على الأقل.");
       var salt = b64(randBytes(16));
@@ -471,7 +504,7 @@
     e.preventDefault();
     var m = $("loginMsg"), btn = $("luBtn");
     try {
-      var u = $("lu").value.trim(), p = $("lp").value;
+      var u = clean($("lu").value, true), p = clean($("lp").value);
       var salt = (admin && admin.s) || (serverInfo && serverInfo.salt);
       var iter = (admin && admin.i) || (serverInfo && serverInfo.iter) || ITER;
       if (!salt) { msg(m, "err", "تعذّر قراءة إعداد الدخول. حدّث الصفحة وحاول مرة أخرى."); return; }
@@ -487,7 +520,7 @@
           } else if (r && r.reason === "not_enrolled") {
             msg(m, "err", "لا يوجد حساب أدمن بعد. أنشئ واحداً من الشاشة الأولى.");
           } else {
-            msg(m, "err", "اسم المستخدم أو كلمة المرور غير صحيحة.");
+            msg(m, "err", "الدخول مرفوض: إما اسم المستخدم أو كلمة المرور غير مطابق. اضغط «إظهار كلمة المرور» لتتأكد مما لصقته.");
           }
         });
       }).catch(function (err) {
@@ -498,6 +531,13 @@
       busy(btn, false);
       msg(m, "err", "خطأ غير متوقع: " + describe(err));
     }
+  });
+
+  $("showPw").addEventListener("click", function (e) {
+    e.preventDefault();
+    var f = $("lp");
+    f.type = f.type === "password" ? "text" : "password";
+    this.textContent = f.type === "password" ? "إظهار كلمة المرور" : "إخفاء كلمة المرور";
   });
 
   $("resetLink").addEventListener("click", function (e) {
@@ -874,32 +914,29 @@
     return q.join("&");
   }
 
-  /* fetch first (works in in-app browsers where a JSONP script tag is blocked), GET as fallback */
+  /* GET first (fast, no preflight), POST as fallback, both with a timeout so nothing hangs silently */
+  function withTimeout(p, ms) {
+    return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(new Error("timeout")); }, ms); })]);
+  }
+  function readJson(r) {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.text().then(function (t) { var d = JSON.parse(t); if (!d || typeof d !== "object") throw new Error("bad body"); return d; });
+  }
   function jsonp(params) {
     var body = qs(params);
-    var post = fetch(KEY_EP, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: body,
-      redirect: "follow"
-    }).then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.text();
-    }).then(function (t) {
-      var d = JSON.parse(t);
-      if (!d || typeof d !== "object") throw new Error("bad body");
-      return d;
-    });
-    return post.catch(function (e1) {
-      return fetch(KEY_EP + "?" + body, { method: "GET", redirect: "follow" })
-        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
-        .then(function (t) { return JSON.parse(t); })
-        .catch(function (e2) {
-          var err = new Error("POST " + (e1 && e1.message ? e1.message : e1) + " / GET " + (e2 && e2.message ? e2.message : e2));
+    return withTimeout(fetch(KEY_EP + "?" + body, { method: "GET", redirect: "follow" }).then(readJson), 12000)
+      .catch(function (e1) {
+        return withTimeout(fetch(KEY_EP, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: body,
+          redirect: "follow"
+        }).then(readJson), 12000).catch(function (e2) {
+          var err = new Error("GET " + (e1 && e1.message ? e1.message : e1) + " / POST " + (e2 && e2.message ? e2.message : e2));
           try { var el = document.getElementById("diagLine"); if (el) el.textContent = "آخر خطأ: " + err.message; } catch (e3) {}
           throw err;
         });
-    });
+      });
   }
 
   function adminCall(params) {
@@ -1032,4 +1069,4 @@
 </body>
 </html>
 
-<!-- build 2026-12-18d -->
+<!-- build 2026-12-18f -->
