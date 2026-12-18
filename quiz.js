@@ -1,6 +1,6 @@
 /* منطق الكويز: عرض الأسئلة، العدّاد التنازلي، التصحيح، ومراجعة الأخطاء */
 
-(function () {
+function startQuiz() {
   "use strict";
 
   var LETTERS = ["أ", "ب", "ج", "د"];
@@ -346,4 +346,7 @@
   }
 
   finishBtn.addEventListener("click", function () { submit(false); });
-})();
+}
+
+
+if (window.CONTENT_READY) { window.CONTENT_READY.then(startQuiz); } else { startQuiz(); }
