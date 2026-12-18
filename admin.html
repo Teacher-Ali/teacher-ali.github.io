@@ -143,6 +143,19 @@
           <h2>معاينة كما يراها الطالب</h2>
           <div class="preview" id="previewHost"><span class="muted small">اختر سؤالاً لعرض المعاينة.</span></div>
         </div>
+        <div class="panel" style="margin-bottom:16px">
+          <h2>مفاتيح الطلاب</h2>
+          <div class="field"><label for="keyNames">أسماء الطلاب — كل اسم في سطر (اتركه فارغاً لمفاتيح بلا أسماء)</label><textarea id="keyNames" placeholder="أحمد&#10;سارة"></textarea></div>
+          <div class="row">
+            <label class="small muted" for="keyCount">عدد المفاتيح</label>
+            <input id="keyCount" type="number" min="1" max="50" value="5" style="width:90px">
+            <button class="btn small" id="btnGenKeys">ولّد مفاتيح</button>
+            <button class="btn small ghost" id="btnLoadKeys">تحديث القائمة</button>
+          </div>
+          <div class="sep"></div>
+          <div id="keysList" class="small muted">لم تُولّد مفاتيح بعد.</div>
+          <div class="status" id="keysStatus"></div>
+        </div>
         <div class="panel">
           <h2>النشر على جيت هب</h2>
           <div class="field">
@@ -625,6 +638,118 @@
     saveDraft(); renderAll();
     setStatus("أُعيدت الأسئلة الأصلية إلى المسودة. اضغط نشر لتطبيقها على الموقع.", "#7a5410");
   });
+
+
+  /* ---------- مفاتيح الطلاب ---------- */
+  var KEY_EP = "https://script.google.com/macros/s/AKfycbySRUgldp-aeTURxBygN2EvJCSlowx5CRDkd0mbOlf6IF74QmS22hYrgBtFjhr6bT5Z/exec";
+  var seq = 0;
+
+  function jsonp(params) {
+    return new Promise(function (resolve, reject) {
+      var name = "taliAdm" + (++seq) + Math.floor(Math.random() * 900);
+      var script = document.createElement("script");
+      var done = false;
+      var timer = setTimeout(function () { finish(); reject(new Error("timeout")); }, 20000);
+      function finish() {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        try { delete window[name]; } catch (e) { window[name] = undefined; }
+        if (script.parentNode) script.parentNode.removeChild(script);
+      }
+      window[name] = function (data) { finish(); resolve(data); };
+      var q = [];
+      for (var k in params) { if (Object.prototype.hasOwnProperty.call(params, k)) q.push(encodeURIComponent(k) + "=" + encodeURIComponent(params[k])); }
+      script.src = KEY_EP + "?" + q.join("&") + "&callback=" + name;
+      script.onerror = function () { finish(); reject(new Error("network")); };
+      document.head.appendChild(script);
+    });
+  }
+
+  function keyStatus(text, cls) { $("keysStatus").innerHTML = '<span style="color:' + (cls || "#5c4a50") + '">' + esc(text) + "</span>"; }
+
+  function makeKey() {
+    var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    function block() { var s = ""; for (var i = 0; i < 4; i++) s += chars.charAt(Math.floor(Math.random() * chars.length)); return s; }
+    return "ALI-" + block() + "-" + block();
+  }
+
+  function sendLine(key, student) {
+    return "السلام عليكم" + (student ? " " + student : "") + "،\nرابط مراجعة الميدتيرم: https://teacher-ali.github.io/\nمفتاحك: " + key + "\nالمفتاح يعمل على جهاز واحد فقط — اكتبه أول مرة عند فتح الرابط.";
+  }
+
+  function renderKeys(keys) {
+    var host = $("keysList");
+    if (!keys || !keys.length) { host.innerHTML = '<span class="muted">لا توجد مفاتيح في الشيت بعد.</span>'; return; }
+    host.innerHTML = "";
+    keys.forEach(function (k) {
+      var row = document.createElement("div");
+      row.style.cssText = "border:1px solid var(--line);border-radius:11px;padding:8px 10px;margin-bottom:8px";
+      var used = k.status === "used";
+      row.innerHTML =
+        '<div class="row" style="justify-content:space-between">' +
+          '<b style="letter-spacing:.5px">' + esc(k.key) + "</b>" +
+          '<span class="badge" style="background:' + (used ? "#fdf0e2" : "#eaf7f3") + ";color:" + (used ? "#8a5a10" : "#0b6355") + '">' + (used ? "مستخدم" : "متاح") + "</span>" +
+        "</div>" +
+        '<div class="muted" style="font-size:12.5px">' + (k.student ? esc(k.student) : "بدون اسم") + (k.claimed_at ? " · " + esc(String(k.claimed_at).slice(0, 16).replace("T", " ")) : "") + "</div>" +
+        '<div class="row" style="margin-top:6px">' +
+          '<button class="btn small ghost" data-copy>نسخ رسالة الإرسال</button>' +
+          (used ? '<button class="btn small ghost" data-re>إعادة تفعيل</button>' : "") +
+        "</div>";
+      row.querySelector("[data-copy]").addEventListener("click", function () {
+        var text = sendLine(k.key, k.student);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { keyStatus("نُسخت رسالة " + k.key + ".", "#0b6355"); })
+            .catch(function () { window.prompt("انسخ الرسالة:", text); });
+        } else { window.prompt("انسخ الرسالة:", text); }
+      });
+      var re = row.querySelector("[data-re]");
+      if (re) re.addEventListener("click", function () {
+        var token = lsGet(K.token);
+        if (!token) { keyStatus("أضف توكن جيت هب أولاً.", "#8b1635"); return; }
+        re.disabled = true;
+        jsonp({ action: "admin_reenable", key: k.key, token: token })
+          .then(function (r) { re.disabled = false; keyStatus(r && r.ok ? "أُعيد تفعيل " + k.key + "." : "تعذّر إعادة التفعيل.", r && r.ok ? "#0b6355" : "#8b1635"); loadKeys(); })
+          .catch(function () { re.disabled = false; keyStatus("تعذّر الاتصال بنقطة التحقق.", "#8b1635"); });
+      });
+      host.appendChild(row);
+    });
+  }
+
+  function loadKeys() {
+    var token = lsGet(K.token);
+    if (!token) { keyStatus("أضف توكن جيت هب أولاً لعرض المفاتيح.", "#8b1635"); return; }
+    keyStatus("جارٍ تحميل المفاتيح…");
+    jsonp({ action: "admin_list", token: token })
+      .then(function (r) {
+        if (r && r.ok) { renderKeys(r.keys); keyStatus("عدد المفاتيح: " + r.keys.length, "#5c4a50"); }
+        else keyStatus(r && r.reason === "forbidden" ? "التوكن لا يملك صلاحية الوصول لهذا الريبو." : "تعذّر تحميل المفاتيح.", "#8b1635");
+      })
+      .catch(function () { keyStatus("تعذّر الاتصال بنقطة التحقق.", "#8b1635"); });
+  }
+
+  $("btnGenKeys").addEventListener("click", function () {
+    var token = lsGet(K.token);
+    if (!token) { keyStatus("أضف توكن جيت هب أولاً (لوحة النشر).", "#8b1635"); return; }
+    var names = ($("keyNames").value || "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
+    var count = parseInt($("keyCount").value, 10) || 0;
+    if (!count && names.length) count = names.length;
+    if (!count || count < 1) { keyStatus("حدّد عدد المفاتيح.", "#8b1635"); return; }
+    if (count > 50) count = 50;
+    var rows = [];
+    for (var i = 0; i < count; i++) rows.push([makeKey(), names[i] || ""]);
+    $("btnGenKeys").disabled = true;
+    keyStatus("جارٍ توليد المفاتيح…");
+    jsonp({ action: "admin_add", token: token, rows: JSON.stringify(rows) })
+      .then(function (r) {
+        $("btnGenKeys").disabled = false;
+        if (r && r.ok) { keyStatus("تم توليد " + r.added.length + " مفتاحاً وحفظها في الشيت.", "#0b6355"); $("keyNames").value = ""; loadKeys(); }
+        else keyStatus(r && r.reason === "forbidden" ? "التوكن لا يملك صلاحية الكتابة على الريبو." : "تعذّر توليد المفاتيح.", "#8b1635");
+      })
+      .catch(function () { $("btnGenKeys").disabled = false; keyStatus("تعذّر الاتصال بنقطة التحقق.", "#8b1635"); });
+  });
+
+  $("btnLoadKeys").addEventListener("click", loadKeys);
 
   boot();
 })();

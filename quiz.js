@@ -349,4 +349,13 @@ function startQuiz() {
 }
 
 
-if (window.CONTENT_READY) { window.CONTENT_READY.then(startQuiz); } else { startQuiz(); }
+function bootQuiz() {
+  var gate = window.TALI_GATE;
+  if (gate && !gate.isUnlocked()) {
+    gate.onChange(function () { startQuiz(); });
+    return;
+  }
+  startQuiz();
+}
+
+if (window.CONTENT_READY) { window.CONTENT_READY.then(bootQuiz); } else { bootQuiz(); }
