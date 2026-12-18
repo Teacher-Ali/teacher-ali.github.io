@@ -81,8 +81,7 @@
     <form id="setupForm" hidden>
       <div class="field"><label for="su">اسم المستخدم</label><input id="su" autocomplete="username" required></div>
       <div class="field"><label for="sp">كلمة المرور (8 أحرف على الأقل)</label><input id="sp" type="password" autocomplete="new-password" required></div>
-      <div class="field"><label for="sp2">تأكيد كلمة المرور</label><input id="sp2" type="password" autocomplete="new-password" required></div>
-      <button class="btn" type="submit" style="width:100%">إنشاء وحفظ على هذا الجهاز</button>
+      <button class="btn" type="submit" id="suBtn" style="width:100%">إنشاء وحفظ على هذا الجهاز</button>
       <div class="msg" id="setupMsg"></div>
       <p class="hint" style="margin-top:12px">تُحفظ بصمة مشفّرة لكلمة المرور في هذا المتصفح فقط، ولا تُكتب كلمة المرور في أي ملف.</p>
     </form>
@@ -90,10 +89,11 @@
     <form id="loginForm" hidden>
       <div class="field"><label for="lu">اسم المستخدم</label><input id="lu" autocomplete="username" required></div>
       <div class="field"><label for="lp">كلمة المرور</label><input id="lp" type="password" autocomplete="current-password" required></div>
-      <button class="btn" type="submit" style="width:100%">دخول</button>
+      <button class="btn" type="submit" id="luBtn" style="width:100%">دخول</button>
       <div class="msg" id="loginMsg"></div>
       <p class="hint" style="margin-top:12px"><a href="#" id="resetLink">نسيت كلمة المرور؟</a> — الحفظ هنا محلي، فإعادة الضبط تعني إنشاء بيانات جديدة على هذا الجهاز.</p>
     </form>
+    <p class="hint" id="diagLine" style="margin:14px 0 0"></p>
   </div>
 </div>
 
@@ -200,13 +200,98 @@
     for (var i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
     return btoa(s);
   }
+  /* ---- PBKDF2-SHA256: WebCrypto when the browser has it, pure JS otherwise ---- */
+  var SHA256 = (function () {
+    var K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+             0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+             0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+             0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+             0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+             0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+             0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+             0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+    function rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
+    function compress(H, W) {
+      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7], i, t1, t2, s0, s1, S0, S1, ch, maj;
+      for (i = 16; i < 64; i++) {
+        s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+        s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) | 0;
+      }
+      for (i = 0; i < 64; i++) {
+        S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        ch = (e & f) ^ (~e & g);
+        t1 = (h + S1 + ch + K[i] + W[i]) | 0;
+        S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        maj = (a & b) ^ (a & c) ^ (b & c);
+        t2 = (S0 + maj) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    return function (bytes) {
+      var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+      var len = bytes.length, blocks = Math.ceil((len + 9) / 64), buf = new Uint8Array(blocks * 64), i, j, W;
+      buf.set(bytes); buf[len] = 0x80;
+      var bits = len * 8;
+      buf[buf.length - 4] = (bits >>> 24) & 255; buf[buf.length - 3] = (bits >>> 16) & 255;
+      buf[buf.length - 2] = (bits >>> 8) & 255; buf[buf.length - 1] = bits & 255;
+      for (i = 0; i < blocks; i++) {
+        W = new Array(64);
+        for (j = 0; j < 16; j++) {
+          var o = i * 64 + j * 4;
+          W[j] = ((buf[o] << 24) | (buf[o + 1] << 16) | (buf[o + 2] << 8) | buf[o + 3]) | 0;
+        }
+        compress(H, W);
+      }
+      var out = new Uint8Array(32);
+      for (i = 0; i < 8; i++) { out[i * 4] = (H[i] >>> 24) & 255; out[i * 4 + 1] = (H[i] >>> 16) & 255; out[i * 4 + 2] = (H[i] >>> 8) & 255; out[i * 4 + 3] = H[i] & 255; }
+      return out;
+    };
+  })();
+  function hmacSha256(key, msg) {
+    if (key.length > 64) key = SHA256(key);
+    var k = new Uint8Array(64), i;
+    k.set(key);
+    var inner = new Uint8Array(64 + msg.length), outer = new Uint8Array(96);
+    for (i = 0; i < 64; i++) { inner[i] = k[i] ^ 0x36; outer[i] = k[i] ^ 0x5c; }
+    inner.set(msg, 64);
+    outer.set(SHA256(inner), 64);
+    return SHA256(outer);
+  }
+  function pbkdf2Js(passBytes, salt, iter, dkLen) {
+    var out = new Uint8Array(dkLen), pos = 0, block = 1;
+    while (pos < dkLen) {
+      var msg = new Uint8Array(salt.length + 4);
+      msg.set(salt);
+      msg[salt.length] = (block >>> 24) & 255; msg[salt.length + 1] = (block >>> 16) & 255;
+      msg[salt.length + 2] = (block >>> 8) & 255; msg[salt.length + 3] = block & 255;
+      var u = hmacSha256(passBytes, msg), t = u.slice(0), i, j;
+      for (i = 1; i < iter; i++) {
+        u = hmacSha256(passBytes, u);
+        for (j = 0; j < t.length; j++) t[j] ^= u[j];
+      }
+      var take = Math.min(t.length, dkLen - pos);
+      out.set(t.subarray(0, take), pos);
+      pos += take; block++;
+    }
+    return out;
+  }
+  var CRYPTO_MODE = (window.crypto && window.crypto.subtle && window.crypto.subtle.importKey) ? "webcrypto" : "js";
   function derive(pass, saltB64, iter) {
-    var enc = new TextEncoder();
-    return crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveBits"])
-      .then(function (key) {
-        return crypto.subtle.deriveBits({ name: "PBKDF2", salt: ub64(saltB64), iterations: iter, hash: "SHA-256" }, key, 256);
-      })
-      .then(b64);
+    var it = iter || ITER;
+    return Promise.resolve().then(function () {
+      var salt = ub64(saltB64);
+      if (CRYPTO_MODE === "webcrypto") {
+        return crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveBits"])
+          .then(function (key) {
+            return crypto.subtle.deriveBits({ name: "PBKDF2", salt: salt, iterations: it, hash: "SHA-256" }, key, 256);
+          })
+          .then(b64);
+      }
+      return b64(pbkdf2Js(new TextEncoder().encode(pass), salt, it, 32));
+    });
   }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function msg(el, kind, text) { el.className = "msg " + kind; el.textContent = text; }
@@ -242,40 +327,133 @@
   }
 
   var admin = null;
-  function boot() {
+
+  var LS_OK = (function () {
+    try {
+      var k = "__tali_probe";
+      localStorage.setItem(k, "1");
+      var ok = localStorage.getItem(k) === "1";
+      localStorage.removeItem(k);
+      return ok;
+    } catch (e) { return false; }
+  })();
+
+  function randBytes(n) {
+    var a = new Uint8Array(n);
+    if (window.crypto && window.crypto.getRandomValues) return window.crypto.getRandomValues(a);
+    for (var i = 0; i < n; i++) a[i] = Math.floor(Math.random() * 256);
+    return a;
+  }
+  function describe(err) { return (err && (err.message || err.name)) || String(err); }
+  function busy(btn, on, label) {
+    if (!btn) return;
+    if (on) { btn.setAttribute("data-label", btn.textContent); btn.textContent = label || "جارٍ…"; btn.disabled = true; }
+    else { var l = btn.getAttribute("data-label"); if (l) btn.textContent = l; btn.disabled = false; }
+  }
+  function readAdmin() {
     var raw = lsGet(K.admin);
-    admin = raw ? JSON.parse(raw) : null;
+    if (!raw) return null;
+    var o = null;
+    try { o = JSON.parse(raw); } catch (e) { o = null; }
+    if (o && typeof o.u === "string" && o.u && typeof o.s === "string" && o.s && typeof o.h === "string" && o.h) return o;
+    return { broken: true };
+  }
+  function diag() {
+    var el = $("diagLine");
+    if (!el) return;
+    el.textContent = "الحفظ على هذا الجهاز: " + (LS_OK ? "متاح" : "غير متاح") +
+      " · التحقق: " + (CRYPTO_MODE === "webcrypto" ? "متصفح حديث" : "طريقة بديلة") + " · إصدار 2026-12-18ب";
+  }
+
+  function boot() {
+    var rec = readAdmin(), note = "";
+    if (rec && rec.broken) { lsDel(K.admin); rec = null; note = "كان على هذا الجهاز إعداد قديم أو تالف، فتم مسحه. أنشئ اسم مستخدم وكلمة مرور من جديد."; }
+    admin = rec;
     if (!admin) {
       $("setupForm").hidden = false;
+      $("loginForm").hidden = true;
       $("lockSub").textContent = "أول مرة على هذا الجهاز: أنشئ اسم مستخدم وكلمة مرور للدخول إلى لوحة التحكم.";
+      if (note) msg($("setupMsg"), "info", note);
+      if (!LS_OK) msg($("setupMsg"), "err", "هذا المتصفح يمنع الحفظ المحلي (تصفح خاص أو متصفح داخل تطبيق). افتح الصفحة في كروم أو سفاري مباشرة.");
     } else {
+      $("setupForm").hidden = true;
       $("loginForm").hidden = false;
       $("lockSub").textContent = "أدخل اسم المستخدم وكلمة المرور للمتابعة.";
+      if (!LS_OK) msg($("loginMsg"), "err", "هذا المتصفح يمنع الحفظ المحلي، فلن يتذكّر الدخول بعد إعادة التحميل. افتح الصفحة في كروم أو سفاري مباشرة.");
     }
+    diag();
   }
 
   $("setupForm").addEventListener("submit", function (e) {
     e.preventDefault();
-    var u = $("su").value.trim(), p = $("sp").value, p2 = $("sp2").value;
-    var m = $("setupMsg");
-    if (u.length < 3) return msg(m, "err", "اسم المستخدم قصير جداً (3 أحرف على الأقل).");
-    if (p.length < 8) return msg(m, "err", "كلمة المرور يجب أن تكون 8 أحرف على الأقل.");
-    if (p !== p2) return msg(m, "err", "كلمتا المرور غير متطابقتين.");
-    var salt = b64(crypto.getRandomValues(new Uint8Array(16)));
-    derive(p, salt, ITER).then(function (h) {
-      admin = { u: u, s: salt, h: h, i: ITER };
-      lsSet(K.admin, JSON.stringify(admin));
-      enterApp();
-    }).catch(function () { msg(m, "err", "تعذّر إنشاء الحماية في هذا المتصفح."); });
+    var m = $("setupMsg"), btn = $("suBtn");
+    try {
+      var u = $("su").value.trim(), p = $("sp").value;
+      if (u.length < 3) return msg(m, "err", "اسم المستخدم قصير جداً (3 أحرف على الأقل).");
+      if (p.length < 8) return msg(m, "err", "كلمة المرور يجب أن تكون 8 أحرف على الأقل.");
+      var salt = b64(randBytes(16));
+      msg(m, "info", "جارٍ إنشاء الحماية…");
+      busy(btn, true, "جارٍ الإنشاء…");
+      derive(p, salt, ITER).then(function (h) {
+        return jsonp({ action: "admin_enroll", u: u, salt: salt, hash: h, iter: ITER }).then(function (r) {
+          if (r && r.ok === false && r.reason === "already_enrolled") {
+            busy(btn, false);
+            msg(m, "err", "هذا الموقع عليه حساب أدمن بالفعل. استخدم الدخول بنفس الاسم وكلمة المرور.");
+            return false;
+          }
+          admin = { u: u, s: salt, h: h, i: ITER, v: 2, at: new Date().toISOString() };
+          lsSet(K.admin, JSON.stringify(admin));
+          busy(btn, false);
+          msg(m, "ok", "تم إنشاء حساب الأدمن على هذا الموقع.");
+          enterApp();
+          return true;
+        });
+      }).catch(function (err) {
+        busy(btn, false);
+        msg(m, "err", "تعذّر إنشاء الحماية (" + describe(err) + ").");
+      });
+      return;
+      derive(p, salt, ITER).then(function (h) {
+        admin = { u: u, s: salt, h: h, i: ITER, v: 2, at: new Date().toISOString() };
+        lsSet(K.admin, JSON.stringify(admin));
+        busy(btn, false);
+        if (LS_OK && lsGet(K.admin)) { msg(m, "ok", "تم إنشاء الدخول على هذا الجهاز."); }
+        else { msg(m, "err", "تم الدخول الآن، لكن المتصفح لم يحفظ البيانات: بعد إعادة التحميل ستُطلب منك من جديد. جرّب كروم أو سفاري بدون تصفح خاص."); }
+        enterApp();
+      }).catch(function (err) {
+        busy(btn, false);
+        msg(m, "err", "تعذّر إنشاء الحماية (" + describe(err) + "). حدّث الصفحة أو جرّب متصفحاً آخر.");
+      });
+    } catch (err) {
+      busy(btn, false);
+      msg(m, "err", "خطأ غير متوقع: " + describe(err));
+    }
   });
 
   $("loginForm").addEventListener("submit", function (e) {
     e.preventDefault();
-    var u = $("lu").value.trim(), p = $("lp").value, m = $("loginMsg");
-    derive(p, admin.s, admin.i || ITER).then(function (h) {
-      if (u === admin.u && h === admin.h) { enterApp(); }
-      else { msg(m, "err", "اسم المستخدم أو كلمة المرور غير صحيحة."); }
-    }).catch(function () { msg(m, "err", "تعذّر التحقق في هذا المتصفح."); });
+    var m = $("loginMsg"), btn = $("luBtn");
+    if (!admin || !admin.s || !admin.h) {
+      lsDel(K.admin); admin = null; boot();
+      msg($("setupMsg"), "info", "الإعداد المحفوظ لم يعد صالحاً، فأنشئ دخولاً جديداً.");
+      return;
+    }
+    try {
+      var u = $("lu").value.trim(), p = $("lp").value;
+      msg(m, "info", "جارٍ التحقق…");
+      busy(btn, true, "جارٍ التحقق…");
+      derive(p, admin.s, admin.i || ITER).then(function (h) {
+        busy(btn, false);
+        if (u === admin.u && h === admin.h) { enterApp(); }
+        else { msg(m, "err", "اسم المستخدم أو كلمة المرور غير صحيحة."); }
+      }).catch(function (err) {
+        busy(btn, false);
+        msg(m, "err", "تعذّر التحقق (" + describe(err) + "). اضغط «نسيت كلمة المرور؟» لإعادة الضبط.");
+      });
+    } catch (err) {
+      busy(btn, false);
+      msg(m, "err", "خطأ غير متوقع: " + describe(err));
+    }
   });
 
   $("resetLink").addEventListener("click", function (e) {
@@ -668,9 +846,9 @@
   }
 
   function adminCall(params) {
-    var token = lsGet(K.token);
-    if (!token) return null;
-    params.token = token;
+    if (!admin) return null;
+    params.u = admin.u;
+    params.proof = admin.h;
     return jsonp(params);
   }
 
@@ -713,7 +891,7 @@
       });
       var re = row.querySelector("[data-re]");
       if (re) re.addEventListener("click", function () {
-        if (!lsGet(K.token)) { keyStatus("أضف توكن جيت هب أولاً.", "#8b1635"); return; }
+        if (!admin) { keyStatus("سجّل الدخول أولاً.", "#8b1635"); return; }
         re.disabled = true;
         adminCall({ action: "admin_reenable", key: k.key })
           .then(function (r) { re.disabled = false; keyStatus(r && r.ok ? "أُعيد تفعيل " + k.key + "." : "تعذّر إعادة التفعيل.", r && r.ok ? "#0b6355" : "#8b1635"); loadKeys(); })
@@ -724,18 +902,18 @@
   }
 
   function loadKeys() {
-    if (!lsGet(K.token)) { keyStatus("أضف توكن جيت هب أولاً لعرض المفاتيح وإدارتها.", "#8b1635"); return; }
+    if (!admin) { keyStatus("سجّل الدخول أولاً.", "#8b1635"); return; }
     keyStatus("جارٍ تحميل المفاتيح…");
     adminCall({ action: "admin_list" })
       .then(function (r) {
         if (r && r.ok) { renderKeys(r.keys); keyStatus("عدد المفاتيح: " + r.keys.length, "#5c4a50"); }
-        else keyStatus(r && r.reason === "forbidden" ? "التوكن لا يملك صلاحية الوصول لهذا الريبو." : "تعذّر تحميل المفاتيح.", "#8b1635");
+        else keyStatus(r && r.reason === "forbidden" ? "الجلسة انتهت، سجّل الدخول من جديد." : "تعذّر تحميل المفاتيح.", "#8b1635");
       })
       .catch(function () { keyStatus("تعذّر الاتصال بنقطة التحقق.", "#8b1635"); });
   }
 
   $("btnGenKeys").addEventListener("click", function () {
-    if (!lsGet(K.token)) { keyStatus("أضف توكن جيت هب أولاً (لوحة النشر) — هو الذي يصرّح بإدارة المفاتيح.", "#8b1635"); return; }
+    if (!admin) { keyStatus("سجّل الدخول أولاً.", "#8b1635"); return; }
     var names = ($("keyNames").value || "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
     var count = parseInt($("keyCount").value, 10) || 0;
     if (!count && names.length) count = names.length;
@@ -749,7 +927,7 @@
       .then(function (r) {
         $("btnGenKeys").disabled = false;
         if (r && r.ok) { keyStatus("تم توليد " + r.added.length + " مفتاحاً وحفظها في الشيت.", "#0b6355"); $("keyNames").value = ""; loadKeys(); }
-        else keyStatus(r && r.reason === "forbidden" ? "التوكن لا يملك صلاحية الكتابة على الريبو." : "تعذّر توليد المفاتيح.", "#8b1635");
+        else keyStatus(r && r.reason === "forbidden" ? "الجلسة انتهت، سجّل الدخول من جديد." : "تعذّر توليد المفاتيح.", "#8b1635");
       })
       .catch(function () { $("btnGenKeys").disabled = false; keyStatus("تعذّر الاتصال بنقطة التحقق.", "#8b1635"); });
   });
@@ -762,4 +940,4 @@
 </body>
 </html>
 
-<!-- build 2026-12-18 -->
+<!-- build 2026-12-18b -->
