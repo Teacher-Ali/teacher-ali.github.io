@@ -154,13 +154,13 @@
           </div>
           <div class="sep"></div>
           <div id="keysList" class="small muted">لم تُولّد مفاتيح بعد.</div>
-          <p class="hint" style="margin-top:8px">المفاتيح تُحفظ في شيت جوجل. رمز الإدارة مشتق من كلمة مرورك (لا يُحفظ في أي ملف) ولا يُقبل أي طلب مفاتيح إلا به.</p>
+          <p class="hint" style="margin-top:8px">المفاتيح تُحفظ في شيت جوجل. إدارة المفاتيح تُصرَّح بتوكن جيت هب المحفوظ على هذا الجهاز فقط — لا يُقبل أي طلب مفاتيح بدونه.</p>
           <div class="status" id="keysStatus"></div>
         </div>
         <div class="panel">
           <h2>النشر على جيت هب</h2>
           <div class="field">
-            <label for="tokenInput">توكن جيت هب (Fine-grained، صلاحية Contents: Read and write على هذا الريبو)</label>
+            <label for="tokenInput">توكن جيت هب — الأفضل Fine-grained مقيّد على ريبو Teacher-Ali/teacher-ali.github.io بصلاحية Contents: Read and write (وإن استخدمت Classic فاختر public_repo فقط)</label>
             <input id="tokenInput" type="password" placeholder="github_pat_..." autocomplete="off">
           </div>
           <div class="row">
@@ -291,7 +291,6 @@
     $("whoBadge").textContent = admin.u;
     loadData();
     paintTokenState();
-    ensureSecret();
   }
 
   $("btnSignOut").addEventListener("click", function () {
@@ -312,14 +311,10 @@
       if (!np) return;
       if (np.length < 8) { alert("كلمة المرور قصيرة."); return; }
       var salt = b64(crypto.getRandomValues(new Uint8Array(16)));
-      var oldSecret = admin.h;
       return derive(np, salt, ITER).then(function (nh) {
         admin = { u: admin.u, s: salt, h: nh, i: ITER };
         lsSet(K.admin, JSON.stringify(admin));
-        lsSet(K.secret, nh);
-        return jsonp({ action: "admin_rotate", old: oldSecret, secret: nh })
-          .then(function () { lsSet("tali_admin_inited", "1"); alert("تم تغيير كلمة المرور على هذا الجهاز."); })
-          .catch(function () { alert("تم تغيير كلمة المرور على هذا الجهاز، لكن تعذّر تحديث رمز الإدارة."); });
+        alert("تم تغيير كلمة المرور على هذا الجهاز.");
       });
     });
   });
@@ -672,22 +667,11 @@
     });
   }
 
-  function adminSecret() {
-    if (admin && admin.h) return admin.h;
-    var stored = lsGet(K.secret);
-    return stored && stored.length >= 16 ? stored : "";
-  }
-
-  function ensureSecret() {
-    var sec = adminSecret();
-    if (!sec) return "";
-    lsSet(K.secret, sec);
-    if (!lsGet("tali_admin_inited")) {
-      jsonp({ action: "admin_init", secret: sec })
-        .then(function (r) { if (r && (r.ok || r.reason === "forbidden")) lsSet("tali_admin_inited", "1"); })
-        .catch(function () {});
-    }
-    return sec;
+  function adminCall(params) {
+    var token = lsGet(K.token);
+    if (!token) return null;
+    params.token = token;
+    return jsonp(params);
   }
 
   function keyStatus(text, cls) { $("keysStatus").innerHTML = '<span style="color:' + (cls || "#5c4a50") + '">' + esc(text) + "</span>"; }
@@ -729,8 +713,9 @@
       });
       var re = row.querySelector("[data-re]");
       if (re) re.addEventListener("click", function () {
+        if (!lsGet(K.token)) { keyStatus("أضف توكن جيت هب أولاً.", "#8b1635"); return; }
         re.disabled = true;
-        jsonp({ action: "admin_reenable", key: k.key, secret: ensureSecret() })
+        adminCall({ action: "admin_reenable", key: k.key })
           .then(function (r) { re.disabled = false; keyStatus(r && r.ok ? "أُعيد تفعيل " + k.key + "." : "تعذّر إعادة التفعيل.", r && r.ok ? "#0b6355" : "#8b1635"); loadKeys(); })
           .catch(function () { re.disabled = false; keyStatus("تعذّر الاتصال بنقطة التحقق.", "#8b1635"); });
       });
@@ -739,9 +724,9 @@
   }
 
   function loadKeys() {
-    var sec = ensureSecret();
+    if (!lsGet(K.token)) { keyStatus("أضف توكن جيت هب أولاً لعرض المفاتيح وإدارتها.", "#8b1635"); return; }
     keyStatus("جارٍ تحميل المفاتيح…");
-    jsonp({ action: "admin_list", secret: sec })
+    adminCall({ action: "admin_list" })
       .then(function (r) {
         if (r && r.ok) { renderKeys(r.keys); keyStatus("عدد المفاتيح: " + r.keys.length, "#5c4a50"); }
         else keyStatus(r && r.reason === "forbidden" ? "التوكن لا يملك صلاحية الوصول لهذا الريبو." : "تعذّر تحميل المفاتيح.", "#8b1635");
@@ -750,7 +735,7 @@
   }
 
   $("btnGenKeys").addEventListener("click", function () {
-    var sec = ensureSecret();
+    if (!lsGet(K.token)) { keyStatus("أضف توكن جيت هب أولاً (لوحة النشر) — هو الذي يصرّح بإدارة المفاتيح.", "#8b1635"); return; }
     var names = ($("keyNames").value || "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
     var count = parseInt($("keyCount").value, 10) || 0;
     if (!count && names.length) count = names.length;
@@ -760,7 +745,7 @@
     for (var i = 0; i < count; i++) rows.push([makeKey(), names[i] || ""]);
     $("btnGenKeys").disabled = true;
     keyStatus("جارٍ توليد المفاتيح…");
-    jsonp({ action: "admin_add", secret: sec, rows: JSON.stringify(rows) })
+    adminCall({ action: "admin_add", rows: JSON.stringify(rows) })
       .then(function (r) {
         $("btnGenKeys").disabled = false;
         if (r && r.ok) { keyStatus("تم توليد " + r.added.length + " مفتاحاً وحفظها في الشيت.", "#0b6355"); $("keyNames").value = ""; loadKeys(); }
