@@ -784,10 +784,22 @@
   function setStatus(text, cls) { $("publishStatus").innerHTML = '<span style="color:' + (cls || "#5c4a50") + '">' + esc(text) + "</span>"; }
 
   /* النشر يتم على الخادم: الصفحة ترسل المحتوى فقط، ولا تحمل أي توكن */
+  function panelDevice() {
+    var k = "tali_panel_device";
+    var v = lsGet(k);
+    if (!v) {
+      v = "p" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      lsSet(k, v);
+    }
+    return v;
+  }
+
   function adminPost(params) {
     if (!admin) return Promise.reject(new Error("no admin"));
     params.u = admin.u;
     params.proof = admin.h;
+    params.src = "panel";
+    params.dev = panelDevice();
     params._ = String(Date.now());
     var body = qs(params);
     return withTimeout(fetch(KEY_EP, {
@@ -940,6 +952,8 @@
     if (!admin) return null;
     params.u = admin.u;
     params.proof = admin.h;
+    params.src = "panel";
+    params.dev = panelDevice();
     return jsonp(params);
   }
 
