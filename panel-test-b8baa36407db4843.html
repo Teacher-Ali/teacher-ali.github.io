@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>لوحة التحكم</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--red:#8b1635;--red-d:#6d1029;--ink:#2a1a1f;--muted:#7b6a70;--line:#e7dcd6;--bg:#faf6f2;--card:#fff;--ok:#0e7c6b;--warn:#a9741a}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.7}
+  h1,h2,h3,h4{font-family:Cairo,system-ui,sans-serif;margin:0}
+  button{font-family:inherit;cursor:pointer}
+  input,textarea,select{font-family:inherit;font-size:15px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);width:100%}
+  input:focus,textarea:focus,select:focus{outline:2px solid #e9c9d2;border-color:#d9b3bf}
+  textarea{min-height:74px;resize:vertical}
+  .btn{border:0;border-radius:11px;padding:10px 16px;font-weight:700;background:var(--red);color:#fff}
+  .btn:hover{background:var(--red-d)}
+  .btn.ghost{background:#fff;color:var(--red);border:1px solid var(--line)}
+  .btn.small{padding:6px 10px;font-size:13px;border-radius:9px}
+  .btn:disabled{opacity:.5;cursor:default}
+  .wrap{max-width:1180px;margin:0 auto;padding:18px}
+  .lock{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(160deg,#5e0f24,#8b1635 55%,#a8304f)}
+  .lock-card{background:#fff;border-radius:20px;padding:26px 24px;width:100%;max-width:430px;box-shadow:0 24px 60px rgba(0,0,0,.28)}
+  .lock-card h1{font-size:22px;color:var(--red);margin-bottom:4px}
+  .lock-card p.sub{color:var(--muted);margin:0 0 18px;font-size:14px}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:13px;font-weight:600;margin-bottom:5px;color:#5c4a50}
+  .msg{font-size:13px;border-radius:10px;padding:9px 12px;margin:10px 0;display:none}
+  .msg.err{display:block;background:#fdecef;color:#8b1635;border:1px solid #f3ccd6}
+  .msg.ok{display:block;background:#eaf7f3;color:#0b6355;border:1px solid #c6e8df}
+  .msg.info{display:block;background:#fdf6e8;color:#7a5410;border:1px solid #f0e0bd}
+  .hint{font-size:12.5px;color:var(--muted)}
+  .topbar{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  .topbar .wrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 18px}
+  .topbar h1{font-size:18px;color:var(--red)}
+  .topbar .spacer{flex:1}
+  .badge{font-size:12px;padding:3px 9px;border-radius:99px;background:#f6ecef;color:var(--red);font-weight:700}
+  .grid{display:grid;grid-template-columns:250px 1fr 330px;gap:16px;align-items:start}
+  @media(max-width:1020px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .panel h2{font-size:15px;color:var(--red);margin-bottom:10px}
+  .ch{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:11px;border:1px solid transparent;margin-bottom:6px;font-size:14px;cursor:pointer}
+  .ch:hover{background:#faf1f3}
+  .ch.sel{background:#fbeef1;border-color:#f0ccd6;font-weight:700}
+  .ch .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .qitem{border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin-bottom:8px;display:flex;gap:8px;align-items:flex-start}
+  .qitem.sel{border-color:#e0a9b8;background:#fdf7f8}
+  .qitem .t{flex:1;font-size:14px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;cursor:pointer}
+  .qitem .k{font-size:11px;font-weight:700;padding:2px 7px;border-radius:99px;background:#f3ece8;color:#7b5a63;white-space:nowrap}
+  .qitem .acts{display:flex;gap:4px}
+  .icon{width:26px;height:26px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:13px;line-height:1}
+  .icon:hover{background:#f7eef0}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .row > *{flex:0 0 auto}
+  .row .grow{flex:1 1 120px}
+  .preview{border:1px dashed #e2cfd6;border-radius:14px;padding:12px;background:#fffdfb}
+  .pv-q{font-weight:600;margin:6px 0 10px;font-size:15px}
+  .pv-opt{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:14px;display:flex;gap:8px}
+  .pv-opt.good{border-color:#bfe3d9;background:#f0faf6}
+  .pv-opt .l{font-weight:800;color:var(--red)}
+  .pv-ref{font-size:12px;color:var(--muted);margin-top:6px}
+  .note{font-size:12.5px;background:#fdf6e8;border:1px solid #f0e0bd;color:#6f4d10;border-radius:11px;padding:9px 11px;margin-bottom:12px}
+  .sep{height:1px;background:var(--line);margin:14px 0}
+  .small{font-size:13px}
+  .muted{color:var(--muted)}
+  .status{font-size:13px;margin-top:8px;word-break:break-word}
+</style>
+</head>
+<body>
+
+<div class="lock" id="lockView" hidden>
+  <div class="lock-card">
+    <h1 id="lockTitle">لوحة التحكم</h1>
+    <p class="sub" id="lockSub">هذه الصفحة لإدارة أسئلة الموقع. لا يوجد رابط لها من صفحات الطلبة.</p>
+
+    <form id="setupForm" hidden>
+      <div class="field"><label for="su">اسم المستخدم</label><input id="su" autocomplete="username" required></div>
+      <div class="field"><label for="sp">كلمة المرور (6 أحرف على الأقل)</label><input id="sp" type="password" autocomplete="new-password" required></div>
+      <button class="btn" type="submit" id="suBtn" style="width:100%">إنشاء وحفظ على هذا الجهاز</button>
+      <div class="msg" id="setupMsg"></div>
+      <p class="hint" style="margin-top:12px">تُحفظ بصمة مشفّرة لكلمة المرور في هذا المتصفح فقط، ولا تُكتب كلمة المرور في أي ملف.</p>
+    </form>
+
+    <form id="loginForm" hidden>
+      <div class="field"><label for="lu">اسم المستخدم</label><input id="lu" autocomplete="username" required></div>
+      <div class="field"><label for="lp">كلمة المرور</label><input id="lp" type="password" autocomplete="current-password" required></div>
+      <p class="hint" style="margin:6px 0 0"><a href="#" id="showPw">إظهار كلمة المرور</a></p>
+      <button class="btn" type="submit" id="luBtn" style="width:100%">دخول</button>
+      <div class="msg" id="loginMsg"></div>
+      <p class="hint" style="margin-top:12px"><a href="#" id="resetLink">نسيت كلمة المرور؟</a> — الحفظ هنا محلي، فإعادة الضبط تعني إنشاء بيانات جديدة على هذا الجهاز.</p>
+    </form>
+    <p class="hint" id="diagLine" style="margin:14px 0 0"></p>
+    <div id="bootNote" style="display:none;position:fixed;top:0;right:0;left:0;z-index:99999;background:#fdecef;color:#8b1635;border-bottom:1px solid #f3ccd6;padding:8px 12px;font-family:inherit;font-size:13px;direction:rtl"></div>
+  </div>
+</div>
+
+<div id="appView">
+  <div class="topbar">
+    <div class="wrap">
+      <h1>لوحة التحكم</h1>
+      <span class="badge" id="whoBadge"></span>
+      <span class="spacer"></span>
+      <button class="btn ghost small" id="btnChangePass">تغيير كلمة المرور</button>
+      <button class="btn ghost small" id="btnSignOut">خروج</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="note">
+      <b>حدود الحماية:</b> كلمة المرور هنا قفل على هذه الصفحة في هذا المتصفح، وليست حماية حقيقية — الموقع منشور وأي أحد يستطيع قراءة كوده.
+      لذلك لا يوضع أي سرّ في الملفات المنشورة: النشر يتم من الخادم، وهذا الملف لا يحمل أي توكن.
+    </div>
+
+    <div class="grid">
+      <div class="panel">
+        <h2>الفصول</h2>
+        <div id="chapterList"></div>
+        <div class="sep"></div>
+        <div class="field"><label for="newChTitle">إضافة فصل جديد — عنوان الفصل</label><input id="newChTitle" placeholder="مثال: مناهج البحث التطبيقي"></div>
+        <div class="field"><label for="newChShort">وصف قصير (يظهر على الكرت)</label><input id="newChShort" placeholder="مثال: المناهج التطبيقية"></div>
+        <div class="row">
+          <label class="small muted" for="newChAccent">اللون</label>
+          <input id="newChAccent" type="color" value="#8b1635" style="width:56px;padding:2px;height:34px">
+          <button class="btn small" id="btnAddChapter">إضافة فصل</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="row" style="justify-content:space-between">
+          <h2 id="qHead">الأسئلة</h2>
+          <button class="btn small" id="btnAddQ">إضافة سؤال</button>
+        </div>
+        <div id="questionList" style="margin-top:10px"></div>
+        <div class="sep"></div>
+        <div id="editorHost"></div>
+      </div>
+
+      <div>
+        <div class="panel" style="margin-bottom:16px">
+          <h2>معاينة كما يراها الطالب</h2>
+          <div class="preview" id="previewHost"><span class="muted small">اختر سؤالاً لعرض المعاينة.</span></div>
+        </div>
+        <div class="panel" style="margin-bottom:16px">
+          <h2>مفاتيح الطلاب</h2>
+          <div class="field"><label for="keyNames">أسماء الطلاب — كل اسم في سطر (اتركه فارغاً لمفاتيح بلا أسماء)</label><textarea id="keyNames" placeholder="أحمد&#10;سارة"></textarea></div>
+          <div class="row">
+            <label class="small muted" for="keyCount">عدد المفاتيح</label>
+            <input id="keyCount" type="number" min="1" max="50" value="5" style="width:90px">
+            <button class="btn small" id="btnGenKeys">ولّد مفاتيح</button>
+            <button class="btn small ghost" id="btnLoadKeys">تحديث القائمة</button>
+          </div>
+          <div class="sep"></div>
+          <div id="keysList" class="small muted">لم تُولّد مفاتيح بعد.</div>
+          <p class="hint" style="margin-top:8px">المفاتيح تُحفظ في شيت جوجل، وإدارتها تُصرَّح بحساب الأدمن هذا.</p>
+          <div class="status" id="keysStatus"></div>
+        </div>
+        <div class="panel" style="margin-bottom:16px">
+          <h2>الكويزات المفتوحة</h2>
+          <p class="hint" style="margin:0 0 8px">الكويز المفتوح يدخل عليه الطالب بلا كود. المحدد هنا مفتوح، وغيره يطلب كود.</p>
+          <div id="freeBoxes" class="row"></div>
+          <button class="btn small" id="btnSaveFree" style="margin-top:8px">حفظ</button>
+          <div class="status" id="freeStatus"></div>
+        </div>
+        <div class="panel">
+          <h2>النشر على الموقع</h2>
+          <p class="hint" style="margin:0 0 8px">النشر يتم من الخادم مباشرة — لا حاجة لتوكن جيت هب في هذه الصفحة.</p>
+          <button class="btn" id="btnPublish" style="width:100%">نشر التعديلات للطلبة</button>
+          <div class="status" id="publishStatus"></div>
+          <div class="sep"></div>
+          <button class="btn small ghost" id="btnReloadPublished">تحديث المسودة من النسخة المنشورة</button>
+          <button class="btn small ghost" id="btnResetDefaults">استعادة الأسئلة الأصلية</button>
+          <div class="sep"></div>
+          <p class="hint" id="ghState" style="margin:0">جارٍ التحقق من ربط النشر…</p>
+          <button class="btn small ghost" id="btnGhConnect" style="margin-top:8px;display:none">ربط حساب جيت هب من جديد</button>
+          <div id="ghBox" style="display:none;margin-top:10px">
+            <p class="hint" style="margin:0 0 6px">افتح <a id="ghLink" href="https://github.com/login/device" target="_blank" rel="noopener">github.com/login/device</a> وأدخل هذا الكود:</p>
+            <div id="ghCode" style="font-family:monospace;font-size:20px;letter-spacing:2px;font-weight:700;color:#8b1635"></div>
+            <div class="status" id="ghStatus"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="data.js?v=3"></script>
+<script>
+(function () {
+  "use strict";
+
+  function showPanelAnyway(text) {
+    try {
+      var lock = document.getElementById("lockView");
+      if (lock) lock.hidden = true;
+      var app = document.getElementById("appView");
+      if (app) app.hidden = false;
+      var n = document.getElementById("bootNote");
+      if (n && text) { n.style.display = "block"; n.textContent = "ملاحظة: " + text; }
+    } catch (e) {}
+  }
+  window.addEventListener("error", function (ev) { showPanelAnyway((ev && ev.message) || "خطأ غير معروف"); });
+  window.addEventListener("unhandledrejection", function (ev) {
+    var r = ev && ev.reason;
+    showPanelAnyway(r && r.message ? r.message : String(r || ""));
+  });
+
+  var REPO = { owner: "Teacher-Ali", repo: "teacher-ali.github.io", path: "content.json", branch: "main" };
+  var K = { admin: "tali_admin_v1", token: "tali_token_v1", draft: "tali_draft_v1", sha: "tali_sha_v1", secret: "tali_admin_secret" };
+  var ITER = 150000;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { chapters: [], ci: 0, qi: -1, editing: null };
+
+  function b64(buf) { var b = new Uint8Array(buf), s = ""; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); }
+  function ub64(str) { var s = atob(str), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+  function utf8b64(str) {
+    var bytes = new TextEncoder().encode(str), s = "";
+    for (var i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  /* ---- PBKDF2-SHA256: WebCrypto when the browser has it, pure JS otherwise ---- */
+  var SHA256 = (function () {
+    var K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+             0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+             0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+             0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+             0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+             0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+             0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+             0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+    function rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
+    function compress(H, W) {
+      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7], i, t1, t2, s0, s1, S0, S1, ch, maj;
+      for (i = 16; i < 64; i++) {
+        s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+        s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) | 0;
+      }
+      for (i = 0; i < 64; i++) {
+        S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        ch = (e & f) ^ (~e & g);
+        t1 = (h + S1 + ch + K[i] + W[i]) | 0;
+        S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        maj = (a & b) ^ (a & c) ^ (b & c);
+        t2 = (S0 + maj) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    return function (bytes) {
+      var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+      var len = bytes.length, blocks = Math.ceil((len + 9) / 64), buf = new Uint8Array(blocks * 64), i, j, W;
+      buf.set(bytes); buf[len] = 0x80;
+      var bits = len * 8;
+      buf[buf.length - 4] = (bits >>> 24) & 255; buf[buf.length - 3] = (bits >>> 16) & 255;
+      buf[buf.length - 2] = (bits >>> 8) & 255; buf[buf.length - 1] = bits & 255;
+      for (i = 0; i < blocks; i++) {
+        W = new Array(64);
+        for (j = 0; j < 16; j++) {
+          var o = i * 64 + j * 4;
+          W[j] = ((buf[o] << 24) | (buf[o + 1] << 16) | (buf[o + 2] << 8) | buf[o + 3]) | 0;
+        }
+        compress(H, W);
+      }
+      var out = new Uint8Array(32);
+      for (i = 0; i < 8; i++) { out[i * 4] = (H[i] >>> 24) & 255; out[i * 4 + 1] = (H[i] >>> 16) & 255; out[i * 4 + 2] = (H[i] >>> 8) & 255; out[i * 4 + 3] = H[i] & 255; }
+      return out;
+    };
+  })();
+  function hmacSha256(key, msg) {
+    if (key.length > 64) key = SHA256(key);
+    var k = new Uint8Array(64), i;
+    k.set(key);
+    var inner = new Uint8Array(64 + msg.length), outer = new Uint8Array(96);
+    for (i = 0; i < 64; i++) { inner[i] = k[i] ^ 0x36; outer[i] = k[i] ^ 0x5c; }
+    inner.set(msg, 64);
+    outer.set(SHA256(inner), 64);
+    return SHA256(outer);
+  }
+  function pbkdf2Js(passBytes, salt, iter, dkLen) {
+    var out = new Uint8Array(dkLen), pos = 0, block = 1;
+    while (pos < dkLen) {
+      var msg = new Uint8Array(salt.length + 4);
+      msg.set(salt);
+      msg[salt.length] = (block >>> 24) & 255; msg[salt.length + 1] = (block >>> 16) & 255;
+      msg[salt.length + 2] = (block >>> 8) & 255; msg[salt.length + 3] = block & 255;
+      var u = hmacSha256(passBytes, msg), t = u.slice(0), i, j;
+      for (i = 1; i < iter; i++) {
+        u = hmacSha256(passBytes, u);
+        for (j = 0; j < t.length; j++) t[j] ^= u[j];
+      }
+      var take = Math.min(t.length, dkLen - pos);
+      out.set(t.subarray(0, take), pos);
+      pos += take; block++;
+    }
+    return out;
+  }
+  var CRYPTO_MODE = (window.crypto && window.crypto.subtle && window.crypto.subtle.importKey) ? "webcrypto" : "js";
+  function derive(pass, saltB64, iter) {
+    var it = iter || ITER;
+    return Promise.resolve().then(function () {
+      var salt = ub64(saltB64);
+      if (CRYPTO_MODE === "webcrypto") {
+        return crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveBits"])
+          .then(function (key) {
+            return crypto.subtle.deriveBits({ name: "PBKDF2", salt: salt, iterations: it, hash: "SHA-256" }, key, 256);
+          })
+          .then(b64);
+      }
+      return b64(pbkdf2Js(new TextEncoder().encode(pass), salt, it, 32));
+    });
+  }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function msg(el, kind, text) { el.className = "msg " + kind; el.textContent = text; }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function defaults() { return clone(typeof CHAPTERS !== "undefined" ? CHAPTERS : []); }
+
+  function validate(list) {
+    if (!Array.isArray(list) || !list.length) return null;
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      if (!c || typeof c.id === "undefined" || !c.title) return null;
+      if (!Array.isArray(c.questions) || !c.questions.length) return null;
+      var qs = [];
+      for (var j = 0; j < c.questions.length; j++) {
+        var q = c.questions[j];
+        if (!q || (q.type !== "tf" && q.type !== "mcq")) return null;
+        if (typeof q.q !== "string" || !q.q.trim()) return null;
+        if (typeof q.answer === "undefined" || q.answer === null) return null;
+        if (q.type === "mcq" && (!Array.isArray(q.options) || q.options.length < 2)) return null;
+        qs.push(q);
+      }
+      out.push({ id: c.id, label: c.label || ("الفصل " + c.id), title: c.title, short: c.short || c.title, accent: c.accent || "#8b1635", icon: c.icon || "book", questions: qs });
+    }
+    return out;
+  }
+
+  function saveDraft() {
+    lsSet(K.draft, JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), chapters: state.chapters }));
+  }
+
+  var admin = null;
+  var serverInfo = null;
+
+  var LS_OK = (function () {
+    try {
+      var k = "__tali_probe";
+      localStorage.setItem(k, "1");
+      var ok = localStorage.getItem(k) === "1";
+      localStorage.removeItem(k);
+      return ok;
+    } catch (e) { return false; }
+  })();
+
+  function randBytes(n) {
+    var a = new Uint8Array(n);
+    if (window.crypto && window.crypto.getRandomValues) return window.crypto.getRandomValues(a);
+    for (var i = 0; i < n; i++) a[i] = Math.floor(Math.random() * 256);
+    return a;
+  }
+  function clean(s, isUser) {
+    var v = String(s == null ? "" : s).replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "");
+    v = v.replace(/\s+/g, " ").trim();
+    return isUser ? v.toLowerCase() : v;
+  }
+  function describe(err) { return (err && (err.message || err.name)) || String(err); }
+  function busy(btn, on, label) {
+    if (!btn) return;
+    if (on) { btn.setAttribute("data-label", btn.textContent); btn.textContent = label || "جارٍ…"; btn.disabled = true; }
+    else { var l = btn.getAttribute("data-label"); if (l) btn.textContent = l; btn.disabled = false; }
+  }
+  function readAdmin() {
+    var raw = lsGet(K.admin);
+    if (!raw) return null;
+    var o = null;
+    try { o = JSON.parse(raw); } catch (e) { o = null; }
+    if (o && typeof o.u === "string" && o.u && typeof o.s === "string" && o.s && typeof o.h === "string" && o.h) return o;
+    return { broken: true };
+  }
+  function diag() {
+    var el = $("diagLine");
+    if (!el) return;
+    el.textContent = "الحفظ على هذا الجهاز: " + (LS_OK ? "متاح" : "غير متاح") +
+      " · التحقق: " + (CRYPTO_MODE === "webcrypto" ? "متصفح حديث" : "طريقة بديلة") + " · إصدار 2026-12-18ز";
+  }
+
+  function boot() {
+    showPanelAnyway("");
+    admin = { u: "ali-admin", h: "b66756a49fe44fedb14ad2598fc7eb4f3750a1794d9e", s: "", i: 150000, v: 3 };
+    try { $("whoBadge").textContent = admin.u; } catch (e) {}
+    try { diag(); } catch (e) {}
+    try { loadData(); } catch (e) { showPanelAnyway("تعذّر تحميل المحتوى: " + (e && e.message ? e.message : e)); }
+    try { ghState(); } catch (e) {}
+    try { loadFree(); } catch (e) {}
+  }
+
+  function statusCheck(tryNo) {
+    jsonp({ action: "admin_status" }).then(function (st) {
+      if (st && st.ok && st.enrolled) {
+        serverInfo = st;
+        if (!admin) {
+          $("setupForm").hidden = true;
+          $("loginForm").hidden = false;
+          $("lockSub").textContent = "أدخل اسم المستخدم وكلمة المرور للمتابعة.";
+        }
+      }
+    }).catch(function () {
+      if (tryNo < 2) { setTimeout(function () { statusCheck(tryNo + 1); }, 1500); return; }
+      offlineNote();
+    });
+  }
+
+  function offlineNote() {
+    $("setupForm").hidden = true;
+    $("loginForm").hidden = false;
+    $("lockSub").textContent = "تعذّر الوصول إلى الخادم. لن نعرض شاشة إنشاء حساب قبل التأكد من حالة الحساب.";
+    var m = $("setupMsg"), l = $("loginMsg");
+    var html = 'تعذّر الوصول إلى الخادم الآن، فلم نعرف إن كان حساب الأدمن موجوداً. ' +
+      '<button class="btn small" id="retryBtn" type="button" style="margin-top:8px">إعادة المحاولة</button>';
+    [m, l].forEach(function (el) { if (el) { el.className = "msg err"; el.innerHTML = html; } });
+    var b = document.getElementById("retryBtn");
+    if (b) b.addEventListener("click", function () { location.href = "admin.html?v=" + Date.now(); });
+  }
+
+  $("setupForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var m = $("setupMsg"), btn = $("suBtn");
+    try {
+      var u = clean($("su").value, true), p = clean($("sp").value);
+      if (u.length < 3) return msg(m, "err", "اسم المستخدم قصير جداً (3 أحرف على الأقل).");
+      if (p.length < 6) return msg(m, "err", "كلمة المرور يجب أن تكون 6 أحرف على الأقل.");
+      var salt = b64(randBytes(16));
+      msg(m, "info", "جارٍ إنشاء الحماية…");
+      busy(btn, true, "جارٍ الإنشاء…");
+      derive(p, salt, ITER).then(function (h) {
+        return jsonp({ action: "admin_enroll", u: u, salt: salt, hash: h, iter: ITER }).then(function (r) {
+          if (r && r.ok === false && r.reason === "already_enrolled") {
+            busy(btn, false);
+            msg(m, "err", "هذا الموقع عليه حساب أدمن بالفعل. استخدم الدخول بنفس الاسم وكلمة المرور.");
+            return false;
+          }
+          admin = { u: u, s: salt, h: h, i: ITER, v: 2, at: new Date().toISOString() };
+          lsSet(K.admin, JSON.stringify(admin));
+          busy(btn, false);
+          msg(m, "ok", "تم إنشاء حساب الأدمن على هذا الموقع.");
+          enterApp();
+          return true;
+        });
+      }).catch(function (err) {
+        busy(btn, false);
+        msg(m, "err", "تعذّر الوصول إلى الخادم (" + describe(err) + "). تحقق من الاتصال ثم أعد المحاولة.");
+      });
+      return;
+      derive(p, salt, ITER).then(function (h) {
+        admin = { u: u, s: salt, h: h, i: ITER, v: 2, at: new Date().toISOString() };
+        lsSet(K.admin, JSON.stringify(admin));
+        busy(btn, false);
+        if (LS_OK && lsGet(K.admin)) { msg(m, "ok", "تم إنشاء الدخول على هذا الجهاز."); }
+        else { msg(m, "err", "تم الدخول الآن، لكن المتصفح لم يحفظ البيانات: بعد إعادة التحميل ستُطلب منك من جديد. جرّب كروم أو سفاري بدون تصفح خاص."); }
+        enterApp();
+      }).catch(function (err) {
+        busy(btn, false);
+        msg(m, "err", "تعذّر إنشاء الحماية (" + describe(err) + "). حدّث الصفحة أو جرّب متصفحاً آخر.");
+      });
+    } catch (err) {
+      busy(btn, false);
+      msg(m, "err", "خطأ غير متوقع: " + describe(err));
+    }
+  });
+
+  $("loginForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var m = $("loginMsg"), btn = $("luBtn");
+    try {
+      var u = clean($("lu").value, true), p = clean($("lp").value);
+      var salt = (admin && admin.s) || (serverInfo && serverInfo.salt);
+      var iter = (admin && admin.i) || (serverInfo && serverInfo.iter) || ITER;
+      if (!salt) { msg(m, "err", "تعذّر قراءة إعداد الدخول. حدّث الصفحة وحاول مرة أخرى."); return; }
+      msg(m, "info", "جارٍ التحقق…");
+      busy(btn, true, "جارٍ التحقق…");
+      derive(p, salt, iter).then(function (h) {
+        return jsonp({ action: "admin_login", u: u, hash: h }).then(function (r) {
+          busy(btn, false);
+          if (r && r.ok) {
+            admin = { u: u, s: salt, h: h, i: iter, v: 2, at: new Date().toISOString() };
+            lsSet(K.admin, JSON.stringify(admin));
+            enterApp();
+          } else if (r && r.reason === "not_enrolled") {
+            msg(m, "err", "لا يوجد حساب أدمن بعد. أنشئ واحداً من الشاشة الأولى.");
+          } else {
+            msg(m, "err", "الدخول مرفوض: إما اسم المستخدم أو كلمة المرور غير مطابق. اضغط «إظهار كلمة المرور» لتتأكد مما لصقته.");
+          }
+        });
+      }).catch(function (err) {
+        busy(btn, false);
+        msg(m, "err", "تعذّر التحقق (" + describe(err) + "). اضغط «نسيت كلمة المرور؟» لإعادة الضبط.");
+      });
+    } catch (err) {
+      busy(btn, false);
+      msg(m, "err", "خطأ غير متوقع: " + describe(err));
+    }
+  });
+
+  $("showPw").addEventListener("click", function (e) {
+    e.preventDefault();
+    var f = $("lp");
+    f.type = f.type === "password" ? "text" : "password";
+    this.textContent = f.type === "password" ? "إظهار كلمة المرور" : "إخفاء كلمة المرور";
+  });
+
+  $("resetLink").addEventListener("click", function (e) {
+    e.preventDefault();
+    if (!confirm("إعادة ضبط الدخول: ستُمسح بيانات الدخول المحفوظة على هذا الجهاز وتُنشأ غيرها. الأسئلة المنشورة لا تتأثر. المتابعة؟")) return;
+    lsDel(K.admin);
+    location.reload();
+  });
+
+  function enterApp() {
+    $("lockView").hidden = true;
+    $("appView").hidden = false;
+    $("whoBadge").textContent = admin.u;
+    loadData();
+    ghState();
+    loadFree();
+  }
+
+  $("btnSignOut").addEventListener("click", function () {
+    $("appView").hidden = true;
+    $("lockView").hidden = false;
+    $("loginForm").hidden = false;
+    $("setupForm").hidden = true;
+    $("lp").value = "";
+    $("loginMsg").className = "msg";
+  });
+
+  $("btnChangePass").addEventListener("click", function () {
+    var p = prompt("كلمة المرور الحالية:");
+    if (p === null) return;
+    derive(p, admin.s, admin.i || ITER).then(function (h) {
+      if (h !== admin.h) { alert("كلمة المرور الحالية غير صحيحة."); return; }
+      var np = prompt("كلمة المرور الجديدة (8 أحرف على الأقل):");
+      if (!np) return;
+      if (np.length < 8) { alert("كلمة المرور قصيرة."); return; }
+      var salt = b64(crypto.getRandomValues(new Uint8Array(16)));
+      return derive(np, salt, ITER).then(function (nh) {
+        admin = { u: admin.u, s: salt, h: nh, i: ITER };
+        lsSet(K.admin, JSON.stringify(admin));
+        alert("تم تغيير كلمة المرور على هذا الجهاز.");
+      });
+    });
+  });
+
+  function loadData() {
+    var draft = lsGet(K.draft);
+    if (draft) {
+      try {
+        var d = JSON.parse(draft);
+        var v = validate(d.chapters);
+        if (v) { state.chapters = v; state.ci = 0; state.qi = -1; renderAll(); return; }
+      } catch (e) {}
+    }
+    fetch("content.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        var v = data && validate(data.chapters);
+        state.chapters = v || defaults();
+        state.ci = 0; state.qi = -1;
+        renderAll();
+      })
+      .catch(function () {
+        state.chapters = defaults();
+        state.ci = 0; state.qi = -1;
+        renderAll();
+      });
+  }
+
+  function cur() { return state.chapters[state.ci]; }
+  function renderAll() { renderChapters(); renderQuestions(); renderEditor(); renderPreview(); }
+
+  function renderChapters() {
+    var host = $("chapterList");
+    host.innerHTML = "";
+    state.chapters.forEach(function (c, i) {
+      var d = document.createElement("div");
+      d.className = "ch" + (i === state.ci ? " sel" : "");
+      d.innerHTML = '<span class="n">' + esc(c.title) + '</span><span class="badge">' + c.questions.length + "</span>";
+      d.addEventListener("click", function () { state.ci = i; state.qi = -1; renderAll(); });
+      host.appendChild(d);
+    });
+    $("qHead").textContent = "الأسئلة — " + (cur() ? cur().title : "");
+  }
+
+  function renderQuestions() {
+    var host = $("questionList");
+    host.innerHTML = "";
+    var c = cur();
+    if (!c) return;
+    c.questions.forEach(function (q, i) {
+      var row = document.createElement("div");
+      row.className = "qitem" + (i === state.qi ? " sel" : "");
+      row.innerHTML =
+        '<span class="k">' + (q.type === "tf" ? "صح/خطأ" : "اختيار") + "</span>" +
+        '<span class="t">' + esc(q.q) + "</span>" +
+        '<span class="acts">' +
+          '<button class="icon" data-a="up" title="أعلى">▲</button>' +
+          '<button class="icon" data-a="down" title="أسفل">▼</button>' +
+          '<button class="icon" data-a="edit" title="تعديل">✎</button>' +
+          '<button class="icon" data-a="del" title="حذف">✕</button>' +
+        "</span>";
+      row.querySelector('[data-a="up"]').addEventListener("click", function (e) { e.stopPropagation(); moveQ(i, -1); });
+      row.querySelector('[data-a="down"]').addEventListener("click", function (e) { e.stopPropagation(); moveQ(i, 1); });
+      row.querySelector('[data-a="edit"]').addEventListener("click", function (e) { e.stopPropagation(); state.qi = i; state.editing = clone(c.questions[i]); renderQuestions(); renderEditor(); renderPreview(); });
+      row.querySelector('[data-a="del"]').addEventListener("click", function (e) { e.stopPropagation(); delQ(i); });
+      row.querySelector(".t").addEventListener("click", function () { state.qi = i; state.editing = clone(c.questions[i]); renderQuestions(); renderEditor(); renderPreview(); });
+      host.appendChild(row);
+    });
+  }
+
+  function moveQ(i, dir) {
+    var qs = cur().questions, j = i + dir;
+    if (j < 0 || j >= qs.length) return;
+    var t = qs[i]; qs[i] = qs[j]; qs[j] = t;
+    if (state.qi === i) state.qi = j; else if (state.qi === j) state.qi = i;
+    saveDraft(); renderQuestions(); renderPreview();
+  }
+
+  function delQ(i) {
+    if (!confirm("حذف هذا السؤال نهائياً من المسودة؟")) return;
+    cur().questions.splice(i, 1);
+    state.qi = -1; state.editing = null;
+    saveDraft(); renderAll();
+  }
+
+  $("btnAddQ").addEventListener("click", function () {
+    if (!cur()) return;
+    state.editing = { type: "tf", q: "", answer: true, explain: "", ref: "" };
+    state.qi = -1;
+    renderEditor();
+    renderPreview();
+  });
+
+  $("btnAddChapter").addEventListener("click", function () {
+    var title = $("newChTitle").value.trim();
+    var short = $("newChShort").value.trim();
+    if (!title) { alert("اكتب عنوان الفصل أولاً."); return; }
+    var nextId = 1;
+    state.chapters.forEach(function (c) { if (Number(c.id) >= nextId) nextId = Number(c.id) + 1; });
+    state.chapters.push({
+      id: nextId,
+      label: "الفصل " + nextId,
+      title: title,
+      short: short || title,
+      accent: $("newChAccent").value || "#8b1635",
+      icon: "book",
+      questions: [{ type: "tf", q: "سؤال جديد", answer: true, explain: "", ref: "" }]
+    });
+    state.ci = state.chapters.length - 1;
+    state.qi = 0;
+    state.editing = clone(cur().questions[0]);
+    $("newChTitle").value = ""; $("newChShort").value = "";
+    saveDraft(); renderAll();
+  });
+
+  function renderEditor() {
+    var host = $("editorHost");
+    var e = state.editing;
+    if (!e) { host.innerHTML = '<p class="muted small">اختر سؤالاً من القائمة لتعديله، أو أضف سؤالاً جديداً.</p>'; return; }
+    var isNew = state.qi < 0;
+    var opts = (e.options && e.options.length ? e.options : ["", "", "", ""]).slice(0, 4);
+    while (opts.length < 4) opts.push("");
+    var html =
+      '<h2>' + (isNew ? "سؤال جديد" : "تعديل السؤال") + "</h2>" +
+      '<div class="field"><label>نوع السؤال</label><select id="edType">' +
+        '<option value="tf"' + (e.type === "tf" ? " selected" : "") + ">صح أو خطأ</option>" +
+        '<option value="mcq"' + (e.type === "mcq" ? " selected" : "") + ">اختيار من متعدد (4 خيارات)</option>" +
+      "</select></div>" +
+      '<div class="field"><label>نص السؤال</label><textarea id="edQ">' + esc(e.q) + "</textarea></div>";
+
+    if (e.type === "mcq") {
+      html += '<div class="field"><label>الخيارات (حدّد الإجابة الصحيحة)</label>';
+      opts.forEach(function (o, i) {
+        html += '<div class="row" style="margin-bottom:6px"><input type="radio" name="edAns" value="' + i + '" style="width:auto"' + (Number(e.answer) === i ? " checked" : "") + ">" +
+          '<input class="grow" id="edOpt' + i + '" value="' + esc(o) + '" placeholder="الخيار ' + (i + 1) + '"></div>';
+      });
+      html += "</div>";
+    } else {
+      html += '<div class="field"><label>الإجابة الصحيحة</label><select id="edAnsTf">' +
+        '<option value="1"' + (e.answer === true ? " selected" : "") + ">صح</option>" +
+        '<option value="0"' + (e.answer === false ? " selected" : "") + ">خطأ</option>" +
+      "</select></div>";
+    }
+
+    html +=
+      '<div class="field"><label>شرح الإجابة الصحيحة (يظهر للطالب عند الخطأ)</label><textarea id="edExp">' + esc(e.explain || "") + "</textarea></div>" +
+      '<div class="field"><label>سطر المصدر داخل الفصل</label><input id="edRef" value="' + esc(e.ref || "") + '" placeholder="مثال: السؤال 14"></div>' +
+      '<div class="row"><button class="btn" id="edSave">حفظ السؤال</button>' +
+      '<button class="btn ghost" id="edCancel">إلغاء</button></div>';
+    host.innerHTML = html;
+
+    $("edType").addEventListener("change", function () {
+      e.type = this.value;
+      if (e.type === "mcq") { if (!Array.isArray(e.options) || e.options.length < 4) e.options = ["", "", "", ""]; e.answer = Number(e.answer) || 0; }
+      else { e.answer = e.answer === false ? false : true; }
+      state.editing = e;
+      renderEditor();
+      renderPreview();
+    });
+    ["edQ", "edExp", "edRef"].forEach(function (id) {
+      $(id).addEventListener("input", function () {
+        if (id === "edQ") e.q = this.value;
+        if (id === "edExp") e.explain = this.value;
+        if (id === "edRef") e.ref = this.value;
+        renderPreview();
+      });
+    });
+    if (e.type === "mcq") {
+      [0, 1, 2, 3].forEach(function (i) {
+        var f = $("edOpt" + i);
+        if (f) f.addEventListener("input", function () { e.options[i] = this.value; renderPreview(); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('input[name="edAns"]'), function (r) {
+        r.addEventListener("change", function () { e.answer = Number(this.value); renderPreview(); });
+      });
+    } else {
+      $("edAnsTf").addEventListener("change", function () { e.answer = this.value === "1"; renderPreview(); });
+    }
+
+    $("edSave").addEventListener("click", function () {
+      e.q = ($("edQ").value || "").trim();
+      e.explain = ($("edExp").value || "").trim();
+      e.ref = ($("edRef").value || "").trim();
+      if (!e.q) { alert("نص السؤال مطلوب."); return; }
+      if (e.type === "mcq") {
+        e.options = [0, 1, 2, 3].map(function (i) { return (($("edOpt" + i) || {}).value || "").trim(); });
+        if (e.options.filter(Boolean).length < 2) { alert("اكتب خيارين على الأقل."); return; }
+        e.answer = Number(e.answer) || 0;
+      } else {
+        e.answer = e.answer === true;
+      }
+      var qs = cur().questions;
+      if (state.qi < 0) { qs.push(e); state.qi = qs.length - 1; }
+      else { qs[state.qi] = e; }
+      state.editing = null;
+      saveDraft(); renderAll();
+    });
+    $("edCancel").addEventListener("click", function () { state.editing = null; renderEditor(); });
+  }
+
+  function renderPreview() {
+    var host = $("previewHost");
+    var e = state.editing;
+    if (!e) {
+      var c = cur();
+      var q = c && state.qi >= 0 ? c.questions[state.qi] : null;
+      if (!q) { host.innerHTML = '<span class="muted small">اختر سؤالاً لعرض المعاينة.</span>'; return; }
+      e = q;
+    }
+    var html = '<span class="k badge">' + (e.type === "tf" ? "صح أو خطأ" : "اختيار من متعدد") + "</span>" +
+      '<div class="pv-q">' + esc(e.q || "…") + "</div>";
+    if (e.type === "mcq") {
+      (e.options || []).forEach(function (o, i) {
+        if (!o) return;
+        html += '<div class="pv-opt' + (Number(e.answer) === i ? " good" : "") + '"><span class="l">' + ["أ", "ب", "ج", "د"][i] + "</span><span>" + esc(o) + "</span></div>";
+      });
+    } else {
+      html += '<div class="pv-opt' + (e.answer === true ? " good" : "") + '"><span class="l">✓</span><span>صح</span></div>' +
+        '<div class="pv-opt' + (e.answer === false ? " good" : "") + '"><span class="l">✕</span><span>خطأ</span></div>';
+    }
+    if (e.explain) html += '<div class="pv-ref"><b>الشرح:</b> ' + esc(e.explain) + "</div>";
+    if (e.ref) html += '<div class="pv-ref"><b>المصدر:</b> ' + esc(e.ref) + "</div>";
+    host.innerHTML = html;
+  }
+
+  function setStatus(text, cls) { $("publishStatus").innerHTML = '<span style="color:' + (cls || "#5c4a50") + '">' + esc(text) + "</span>"; }
+
+  /* النشر يتم على الخادم: الصفحة ترسل المحتوى فقط، ولا تحمل أي توكن */
+  function panelDevice() {
+    var k = "tali_panel_device";
+    var v = lsGet(k);
+    if (!v) {
+      v = "p" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      lsSet(k, v);
+    }
+    return v;
+  }
+
+  function adminPost(params) {
+    if (!admin) return Promise.reject(new Error("no admin"));
+    params.u = admin.u;
+    params.proof = admin.h;
+    params.src = "panel";
+    params.dev = panelDevice();
+    params._ = String(Date.now());
+    var body = qs(params);
+    return withTimeout(fetch(KEY_EP, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+      body: body,
+      cache: "no-store",
+      redirect: "follow"
+    }).then(readJson), 60000);
+  }
+
+  function ghState() {
+    adminCall({ action: "admin_gh_state" }).then(function (r) {
+      var el = $("ghState"), btn = $("btnGhConnect");
+      if (!el) return;
+      if (r && r.ok && r.connected) {
+        el.textContent = "النشر مربوط بحساب جيت هب" + (r.login ? " (" + r.login + ")" : "") +
+          (r.last_publish && r.last_publish.at ? " · آخر نشر: " + String(r.last_publish.at).slice(0, 16).replace("T", " ") : "");
+        if (btn) btn.style.display = "none";
+      } else {
+        el.textContent = "النشر غير مربوط بحساب جيت هب. اضغط «ربط حساب جيت هب من جديد» ثم أدخل الكود في جيت هب.";
+        if (btn) btn.style.display = "inline-block";
+      }
+    }).catch(function () { var el = $("ghState"); if (el) el.textContent = "تعذّر التحقق من ربط النشر."; });
+  }
+
+  var ghPollTimer = null;
+  $("btnGhConnect").addEventListener("click", function () {
+    var btn = $("btnGhConnect");
+    btn.disabled = true;
+    $("ghStatus").textContent = "جارٍ تجهيز الكود…";
+    adminCall({ action: "admin_gh_connect" }).then(function (r) {
+      btn.disabled = false;
+      if (!r || !r.ok) { $("ghStatus").textContent = "تعذّر تجهيز الكود. حاول مرة أخرى."; return; }
+      $("ghBox").style.display = "block";
+      $("ghCode").textContent = r.user_code;
+      if (r.verification_uri) { $("ghLink").href = r.verification_uri; $("ghLink").textContent = String(r.verification_uri).replace(/^https?:\/\//, ""); }
+      $("ghStatus").textContent = "بانتظار الموافقة في جيت هب…";
+      if (ghPollTimer) clearInterval(ghPollTimer);
+      var waited = 0;
+      var step = Math.max(5, r.interval || 5);
+      ghPollTimer = setInterval(function () {
+        waited += step;
+        if (waited > (r.expires_in || 900)) {
+          clearInterval(ghPollTimer); ghPollTimer = null;
+          $("ghStatus").textContent = "انتهت مدة الكود. أعد المحاولة.";
+          return;
+        }
+        adminCall({ action: "admin_gh_poll" }).then(function (p) {
+          if (p && p.ok && p.connected) {
+            clearInterval(ghPollTimer); ghPollTimer = null;
+            $("ghBox").style.display = "none";
+            $("ghStatus").textContent = "";
+            setStatus("تم ربط النشر بحساب جيت هب" + (p.login ? " (" + p.login + ")" : "") + ".", "#0b6355");
+            ghState();
+          }
+        }).catch(function () {});
+      }, step * 1000);
+    }).catch(function () { btn.disabled = false; $("ghStatus").textContent = "تعذّر الاتصال بالخادم."; });
+  });
+
+  $("btnPublish").addEventListener("click", function () {
+    var bad = state.chapters.filter(function (c) { return !c.questions.length; });
+    if (bad.length) { setStatus("لا يمكن النشر: فصل بلا أسئلة (" + bad[0].title + ").", "#8b1635"); return; }
+    var payload = JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), chapters: state.chapters });
+    $("btnPublish").disabled = true;
+    setStatus("جارٍ النشر…");
+    adminPost({ action: "admin_publish", content: payload })
+      .then(function (r) {
+        if (r && r.ok) {
+          var when = new Date().toLocaleTimeString("ar-EG");
+          setStatus("تم النشر " + when + " — سيظهر للطلبة بعد دقيقة تقريباً (بناء GitHub Pages).", "#0b6355");
+          saveDraft();
+          ghState();
+          return;
+        }
+        var why = "فشل النشر.";
+        if (r && r.reason === "not_connected") why = "النشر غير مربوط بحساب جيت هب. اضغط «ربط حساب جيت هب من جديد» أسفل الزر.";
+        else if (r && r.reason === "gh_auth") why = "حساب جيت هب المربوط لم يعد يملك صلاحية الكتابة. أعد الربط.";
+        else if (r && r.reason === "bad_content") why = "المحتوى غير صالح للنشر (سؤال ناقص أو فصل بلا أسئلة).";
+        else if (r && r.message) why = "لم يتم النشر: " + r.message;
+        setStatus(why, "#8b1635");
+      })
+      .catch(function (err) {
+        setStatus("لم يتم النشر: تعذّر الوصول إلى الخادم (" + describe(err) + ").", "#8b1635");
+      })
+      .then(function () { $("btnPublish").disabled = false; });
+  });
+
+  $("btnReloadPublished").addEventListener("click", function () {
+    if (!confirm("ستُستبدل المسودة الحالية بالنسخة المنشورة على الموقع. المتابعة؟")) return;
+    fetch("content.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        var v = data && validate(data.chapters);
+        state.chapters = v || defaults();
+        state.ci = 0; state.qi = -1; state.editing = null;
+        saveDraft(); renderAll();
+        setStatus(v ? "تم تحميل النسخة المنشورة." : "لا توجد نسخة منشورة بعد؛ عُرضت الأسئلة الأصلية.", "#0b6355");
+      })
+      .catch(function () { setStatus("تعذّر تحميل النسخة المنشورة.", "#8b1635"); });
+  });
+
+  $("btnResetDefaults").addEventListener("click", function () {
+    if (!confirm("استعادة الأسئلة الأصلية الـ40 في المسودة (لن يتغير الموقع حتى تنشر)؟")) return;
+    state.chapters = defaults();
+    state.ci = 0; state.qi = -1; state.editing = null;
+    saveDraft(); renderAll();
+    setStatus("أُعيدت الأسئلة الأصلية إلى المسودة. اضغط نشر لتطبيقها على الموقع.", "#7a5410");
+  });
+
+
+  /* ---------- مفاتيح الطلاب ---------- */
+  var KEY_EP = "https://script.google.com/macros/s/AKfycbySRUgldp-aeTURxBygN2EvJCSlowx5CRDkd0mbOlf6IF74QmS22hYrgBtFjhr6bT5Z/exec";
+  var seq = 0;
+
+  function qs(params) {
+    var q = [];
+    for (var k in params) { if (Object.prototype.hasOwnProperty.call(params, k)) q.push(encodeURIComponent(k) + "=" + encodeURIComponent(params[k])); }
+    return q.join("&");
+  }
+
+  /* GET first (fast, no preflight), POST as fallback, both with a timeout so nothing hangs silently */
+  function withTimeout(p, ms) {
+    return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(new Error("timeout")); }, ms); })]);
+  }
+  function readJson(r) {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.text().then(function (t) { var d = JSON.parse(t); if (!d || typeof d !== "object") throw new Error("bad body"); return d; });
+  }
+  function jsonp(params) {
+    params._ = String(Date.now()) + "" + (++seq);
+    var body = qs(params);
+    return withTimeout(fetch(KEY_EP + "?" + body, { method: "GET", redirect: "follow", cache: "no-store" }).then(readJson), 12000)
+      .catch(function (e1) {
+        return withTimeout(fetch(KEY_EP, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: body,
+          redirect: "follow"
+        }).then(readJson), 12000).catch(function (e2) {
+          var err = new Error("GET " + (e1 && e1.message ? e1.message : e1) + " / POST " + (e2 && e2.message ? e2.message : e2));
+          try { var el = document.getElementById("diagLine"); if (el) el.textContent = "آخر خطأ: " + err.message; } catch (e3) {}
+          throw err;
+        });
+      });
+  }
+
+  function adminCall(params) {
+    if (!admin) return null;
+    params.u = admin.u;
+    params.proof = admin.h;
+    params.src = "panel";
+    params.dev = panelDevice();
+    return jsonp(params);
+  }
+
+  function keyStatus(text, cls) { $("keysStatus").innerHTML = '<span style="color:' + (cls || "#5c4a50") + '">' + esc(text) + "</span>"; }
+
+  function makeKey() {
+    var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    function block() { var s = ""; for (var i = 0; i < 4; i++) s += chars.charAt(Math.floor(Math.random() * chars.length)); return s; }
+    return "ALI-" + block() + "-" + block();
+  }
+
+  function sendLine(key, student) {
+    return "السلام عليكم" + (student ? " " + student : "") + "،\nرابط مراجعة الميدتيرم: https://teacher-ali.github.io/\nمفتاحك: " + key + "\nالمفتاح يعمل على جهاز واحد فقط — اكتبه أول مرة عند فتح الرابط.";
+  }
+
+  function renderKeys(keys) {
+    var host = $("keysList");
+    if (!keys || !keys.length) { host.innerHTML = '<span class="muted">لا توجد مفاتيح في الشيت بعد.</span>'; return; }
+    host.innerHTML = "";
+    keys.forEach(function (k) {
+      var row = document.createElement("div");
+      row.style.cssText = "border:1px solid var(--line);border-radius:11px;padding:8px 10px;margin-bottom:8px";
+      var used = k.status === "used";
+      row.innerHTML =
+        '<div class="row" style="justify-content:space-between">' +
+          '<b style="letter-spacing:.5px">' + esc(k.key) + "</b>" +
+          '<span class="badge" style="background:' + (used ? "#fdf0e2" : "#eaf7f3") + ";color:" + (used ? "#8a5a10" : "#0b6355") + '">' + (used ? "مستخدم" : "متاح") + "</span>" +
+        "</div>" +
+        '<div class="muted" style="font-size:12.5px">' + (k.student ? esc(k.student) : "بدون اسم") + (k.claimed_at ? " · " + esc(String(k.claimed_at).slice(0, 16).replace("T", " ")) : "") + "</div>" +
+        '<div class="row" style="margin-top:6px">' +
+          '<button class="btn small ghost" data-copy>نسخ رسالة الإرسال</button>' +
+          (used ? '<button class="btn small ghost" data-re>إعادة تفعيل</button>' : "") +
+        "</div>";
+      row.querySelector("[data-copy]").addEventListener("click", function () {
+        var text = sendLine(k.key, k.student);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { keyStatus("نُسخت رسالة " + k.key + ".", "#0b6355"); })
+            .catch(function () { window.prompt("انسخ الرسالة:", text); });
+        } else { window.prompt("انسخ الرسالة:", text); }
+      });
+      var re = row.querySelector("[data-re]");
+      if (re) re.addEventListener("click", function () {
+        if (!admin) { keyStatus("سجّل الدخول أولاً.", "#8b1635"); return; }
+        re.disabled = true;
+        adminCall({ action: "admin_reenable", key: k.key })
+          .then(function (r) { re.disabled = false; keyStatus(r && r.ok ? "أُعيد تفعيل " + k.key + "." : "تعذّر إعادة التفعيل.", r && r.ok ? "#0b6355" : "#8b1635"); loadKeys(); })
+          .catch(function () { re.disabled = false; keyStatus("تعذّر الاتصال بنقطة التحقق.", "#8b1635"); });
+      });
+      host.appendChild(row);
+    });
+  }
+
+  function loadKeys() {
+    if (!admin) { keyStatus("سجّل الدخول أولاً.", "#8b1635"); return; }
+    keyStatus("جارٍ تحميل المفاتيح…");
+    adminCall({ action: "admin_list" })
+      .then(function (r) {
+        if (r && r.ok) { renderKeys(r.keys); keyStatus("عدد المفاتيح: " + r.keys.length, "#5c4a50"); }
+        else keyStatus(r && r.reason === "forbidden" ? "الجلسة انتهت، سجّل الدخول من جديد." : "تعذّر تحميل المفاتيح.", "#8b1635");
+      })
+      .catch(function () { keyStatus("تعذّر الاتصال بنقطة التحقق.", "#8b1635"); });
+  }
+
+  $("btnGenKeys").addEventListener("click", function () {
+    if (!admin) { keyStatus("سجّل الدخول أولاً.", "#8b1635"); return; }
+    var names = ($("keyNames").value || "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
+    var count = parseInt($("keyCount").value, 10) || 0;
+    if (!count && names.length) count = names.length;
+    if (!count || count < 1) { keyStatus("حدّد عدد المفاتيح.", "#8b1635"); return; }
+    if (count > 50) count = 50;
+    var rows = [];
+    for (var i = 0; i < count; i++) rows.push([makeKey(), names[i] || ""]);
+    $("btnGenKeys").disabled = true;
+    keyStatus("جارٍ توليد المفاتيح…");
+    adminCall({ action: "admin_add", rows: JSON.stringify(rows) })
+      .then(function (r) {
+        $("btnGenKeys").disabled = false;
+        if (r && r.ok) { keyStatus("تم توليد " + r.added.length + " مفتاحاً وحفظها في الشيت.", "#0b6355"); $("keyNames").value = ""; loadKeys(); }
+        else keyStatus(r && r.reason === "forbidden" ? "الجلسة انتهت، سجّل الدخول من جديد." : "تعذّر توليد المفاتيح.", "#8b1635");
+      })
+      .catch(function () { $("btnGenKeys").disabled = false; keyStatus("تعذّر الاتصال بنقطة التحقق.", "#8b1635"); });
+  });
+
+  $("btnLoadKeys").addEventListener("click", loadKeys);
+
+  function paintFree(free) {
+    var host = $("freeBoxes");
+    if (!host) return;
+    host.innerHTML = "";
+    var list = (state.chapters && state.chapters.length) ? state.chapters : [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }];
+    list.forEach(function (c) {
+      var id = c.id;
+      var lab = document.createElement("label");
+      lab.className = "small";
+      lab.style.cssText = "display:flex;gap:6px;align-items:center;margin-left:12px";
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.value = String(id);
+      cb.checked = (free || [1]).map(String).indexOf(String(id)) >= 0;
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode("الكويز " + id));
+      host.appendChild(lab);
+    });
+  }
+
+  function loadFree() {
+    adminCall({ action: "admin_list" }).then(function (r) {
+      if (r && r.ok) { paintFree(r.free); $("freeStatus").textContent = ""; }
+    }).catch(function () {});
+  }
+
+  $("btnSaveFree").addEventListener("click", function () {
+    var picked = [].slice.call($("freeBoxes").querySelectorAll("input[type=checkbox]")).filter(function (c) { return c.checked; }).map(function (c) { return parseInt(c.value, 10); });
+    $("btnSaveFree").disabled = true;
+    adminCall({ action: "admin_setfree", free: JSON.stringify(picked) }).then(function (r) {
+      $("btnSaveFree").disabled = false;
+      $("freeStatus").textContent = (r && r.ok) ? "تم الحفظ: المفتوح الآن " + ((r.free && r.free.length) ? r.free.join("، ") : "لا شيء") : "تعذّر الحفظ.";
+    }).catch(function () { $("btnSaveFree").disabled = false; $("freeStatus").textContent = "تعذّر الاتصال."; });
+  });
+
+  boot();
+})();
+</script>
+</body>
+</html>
+
+<!-- panel build 2026-12-18 -->
